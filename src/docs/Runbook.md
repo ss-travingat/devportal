@@ -3,7 +3,7 @@ title: Runbook — Troubleshooting, Restore & Server Migration
 description: Step-by-step procedures for when something is down, for restoring the database from a backup, and for moving one service or the whole stack to another server.
 category: Operations
 author: Travingat Engineering
-updatedAt: 2026-11-09
+updatedAt: 2026-11-29
 ---
 
 # Runbook — Troubleshooting, Restore & Server Migration
@@ -177,7 +177,7 @@ bash scripts/deploy_production.sh
 
 If the bad release ran a **migration**, rolling the code back does not undo it. Either migrate back to the previous migration (`docker exec travingat-backend python manage.py migrate <app> <previous_migration>`), if that migration can be reversed, or restore the database (§2).
 
-**A deploy that never started** (the GitHub Action failed): the backend runs `ruff check .` and `manage.py check` first, and landing and admin typecheck and build. Read the failed job's log. If it failed at SSH, check the `SSH_HOST` / `SSH_KEY` secrets.
+**A deploy that never started** (the GitHub Action failed): the backend runs `ruff check .`, `manage.py check` and `manage.py test` first (a failing test blocks the deploy), and landing and admin typecheck and build. Read the failed job's log. If it failed at SSH, check the `SSH_HOST` / `SSH_KEY` secrets.
 
 ### 1.8 devportal down
 

@@ -3,7 +3,7 @@ title: Architecture — Production Infrastructure
 description: How Travingat runs in production — services and domains, the Contabo host and its containers, the database and backups, storage buckets, background jobs, and security settings.
 category: Architecture
 author: Travingat Engineering
-updatedAt: 2026-11-27
+updatedAt: 2026-11-29
 ---
 
 # Architecture — Production Infrastructure
@@ -60,7 +60,7 @@ flowchart TD
 | `backend` | `api.travingat.com` | Contabo VPS | Python 3.11, Django 4.2.30, DRF 3.16, Daphne 4.2, Channels 4.3 | All APIs and business rules, WebSockets, Celery jobs, media processing, backups |
 
 **Deploys.** A push to `main` deploys each app:
-- **Backend:** GitHub Actions runs `ruff` and `manage.py check`, then SSHes to the VPS, resets to `origin/main` and rebuilds the containers. Migrations run when the container starts.
+- **Backend:** GitHub Actions runs `ruff`, `manage.py check` and the Django test suite (against a throwaway Postgres service), then SSHes to the VPS, resets to `origin/main` and rebuilds the containers. Migrations run when the container starts.
 - **Landing:** GitHub Actions typechecks and builds, then deploys to the VPS.
 - **Devportal:** Vercel builds and deploys it from GitHub.
 

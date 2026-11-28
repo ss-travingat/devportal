@@ -113,7 +113,7 @@ flowchart TD
 - **Session ends mid-build:** the next save asks for the email code again, keeping everything on screen; once the same email is verified, the pending edits are saved.
 - **Change requests:** if the team asked for changes, the reason is shown in the wizard.
 - **Once submitted, the profile is frozen:** the backend refuses any further save from the owner (`409 already_submitted`) until the team approves it or asks for changes. A builder tab left open is sent to the submitted screen when it tries to save; a Submit retry whose first attempt went through counts as submitted.
-- **Editing a live profile:** submitting the edits sends it back for review. Re-saving a profile never deletes photos it already has; only the sections being changed are replaced.
+- **Editing a live profile:** submitting the edits sends it back for review. Re-saving a profile never deletes photos it already has; only the sections being changed are replaced. When the edit is approved, anything the creator removed in it stays removed, while photos, countries or collections an admin added to the live profile after the edit started are carried over (the edit records what the live profile held when it began, `cloned_from_live`).
 
 The profile's name, country, photos and countries are stored on the person's user record and shared with their Explorer Card. The profile itself holds the handle, bio, socials, photos and collections. See [Data Model](/tech-docs/Data-Model).
 
