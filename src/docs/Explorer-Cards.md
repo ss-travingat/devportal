@@ -3,7 +3,7 @@ title: Explorer Cards — Shareable Travel Passport
 description: How a traveler creates, edits and shares an Explorer Card, what the card stores versus what it reads from the user, and how card and profile photos and countries relate.
 category: Product
 author: Travingat Engineering
-updatedAt: 2026-11-27
+updatedAt: 2026-11-29
 ---
 
 # Explorer Cards — Shareable Travel Passport
@@ -38,6 +38,10 @@ flowchart LR
 Each person has **one card**. Coming back to create one opens the existing card for editing (`/edit/explorercard`).
 
 The create and edit screens show **Not you?** to the right of the Email label. It ends the session (server and cookies, nothing saved) and goes to `travingat.com/explorer-card` to start again with another email. Which account each link continues as is described in Architecture, section 7.
+
+Nothing is saved until Create or Update, so with unsaved changes the browser's back button asks **Leave without saving?** first (**Keep editing** stays, **Leave** goes back), and a reload or closing the tab shows the browser's own prompt where the browser supports it (not iOS Safari). With nothing entered, back just leaves.
+
+A shared card links to its owner's profile only when the backend reports a published profile for that owner (`published_profile_handle`); a `?handle=` in the share link is never trusted for this.
 
 If the person already has a Featured Profile, the form is prefilled from it: name, country, countries and photos.
 

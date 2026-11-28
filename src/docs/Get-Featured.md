@@ -3,7 +3,7 @@ title: Get Featured — Creator Application & Profile Builder
 description: The path from applying to a published Featured Profile — the status lifecycle, the application, the profile-builder wizard, photo uploads, and admin review with its emails.
 category: Product
 author: Travingat Engineering
-updatedAt: 2026-11-28
+updatedAt: 2026-11-29
 ---
 
 # Get Featured — Creator Application & Profile Builder
@@ -110,7 +110,9 @@ flowchart TD
 
 - **Save & Exit** keeps everything, and the creator picks up where they left off.
 - **Back on the first step** (or the browser's back button) asks "Leave the application?". **Leave** signs the creator out and goes to `travingat.com/get-featured`.
+- **Session ends mid-build:** the next save asks for the email code again, keeping everything on screen; once the same email is verified, the pending edits are saved.
 - **Change requests:** if the team asked for changes, the reason is shown in the wizard.
+- **Once submitted, the profile is frozen:** the backend refuses any further save from the owner (`409 already_submitted`) until the team approves it or asks for changes. A builder tab left open is sent to the submitted screen when it tries to save; a Submit retry whose first attempt went through counts as submitted.
 - **Editing a live profile:** submitting the edits sends it back for review. Re-saving a profile never deletes photos it already has; only the sections being changed are replaced.
 
 The profile's name, country, photos and countries are stored on the person's user record and shared with their Explorer Card. The profile itself holds the handle, bio, socials, photos and collections. See [Data Model](/tech-docs/Data-Model).
