@@ -33,7 +33,9 @@ flowchart LR
    Each style can have its own cover crop, so all three styles look intentional.
 3. On submit:
    - the card is saved and its photos are queued for optimisation;
-   - an email ("Your Explorer Card is Ready") is sent the first time the card is created, at most once every 30 minutes. Its edit button is a one-time sign-in link for the owner (`/auth/link?token=…`, 7 days), never a bare page: on a shared browser it signs anyone else out and opens the owner's card. Once used or expired it asks the owner's email for a code, prefilled (`/join/explorercard?email=…`).
+   - an email ("Your Explorer Card is Ready") is sent the first time the card is created, at most once every 30 minutes. Its edit button is a one-time sign-in link for the owner (`/auth/link?token=…`, 7 days), never a bare page: on a shared browser it signs anyone else out and opens the owner's card. Once used or expired it asks the owner's email for a code, prefilled (`/join/explorercard?email=…`). Its **Apply to get featured** button is the owner's sign-in link too, to the Get Featured page.
+
+The **Create your explorer card** buttons in the welcome and "profile submitted" emails are the same kind of link (purpose `explorer_card_start`): they sign the recipient in (and anyone else out), then show `travingat.com/explorer-card`, whose button continues as the recipient.
 
 Each person has **one card**. Coming back to create one opens the existing card for editing (`/edit/explorercard`).
 
