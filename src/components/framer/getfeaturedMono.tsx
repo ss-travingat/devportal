@@ -1062,18 +1062,17 @@ function FormStep({
             </div>
 
             <div className="tf-f-field">
-                <div className="tf-f-label">Email</div>
+                <div className="tf-f-labelRow">
+                    <div className="tf-f-label">Email</div>
+                    {signedIn && (
+                        <button type="button" onClick={onLogout} className="tf-f-notYou">
+                            Not you?
+                        </button>
+                    )}
+                </div>
                 <div className="tf-f-row">
                     <input type="email" value={email} disabled className="tf-f-textInput" />
                 </div>
-                {signedIn && (
-                    <div className="tf-f-signedIn">
-                        <span>Signed in as {email}</span>
-                        <button type="button" onClick={onLogout}>
-                            Not you?
-                        </button>
-                    </div>
-                )}
             </div>
 
             <div className="tf-f-field">
@@ -2151,16 +2150,22 @@ const CSS = `
   line-height: 16px;
   margin-top: -4px;
 }
-.tf-f-signedIn {
+/* "Not you?" beside the Email label (NotYouLink). */
+.tf-f-labelRow {
+  align-self: stretch;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  width: 100%;
-  margin-top: 4px;
-  font-size: 12px;
-  color: #989898;
+  gap: 8px;
 }
-.tf-f-signedIn button { color: #5a45f9; cursor: pointer; font-size: 12px; }
+.tf-f-notYou {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  letter-spacing: -0.084px;
+  color: #5a45f9;
+}
+.tf-f-notYou:hover { text-decoration: underline; }
 .tf-f-inputWithButton {
   width: 100%;
   display: flex;
