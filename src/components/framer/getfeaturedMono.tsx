@@ -684,11 +684,7 @@ function EmailStep({ email, setEmail, onSendCode, isLoading, isValidEmail }) {
                             {email.trim().length > 0 ? (
                                 <>We&apos;ll send you a code to verify your email</>
                             ) : (
-                                <>
-                                    We&apos;ll verify your email before creating your
-                                    <br />
-                                    explorer card
-                                </>
+                                <>We&apos;ll verify your email before continuing your application.</>
                             )}
                         </p>
                         <p className="tf-mobileOnly">We&apos;ll send you a code to verify your email</p>
@@ -1244,7 +1240,7 @@ function StatusStep({ variant, email, profileHandle, onUseDifferentEmail }) {
     }
 
     return (
-        <div className="tf-card tf-card-auto">
+        <div className="tf-card">
             <div className="tf-cardInner" style={{ textAlign: "center" }}>
                 <div className="tf-s-badge">
                     <svg width="32" height="32" fill="none" viewBox="0 0 24 24" stroke="#5a45f9" strokeWidth={2}>
@@ -1849,6 +1845,9 @@ const CSS = `
 :where(.tf-root) button:disabled { cursor: default; }
 
 /* ---- Email / OTP card (GetFeaturedEmailStep, GetFeaturedOtpStep) ---- */
+/* The Framer container owns the outer size and spacing. The email, code and
+   confirmation screens fill its width, have 32px of their own and are only as
+   tall as their content. */
 .tf-card {
   position: relative;
   display: flex;
@@ -1856,9 +1855,7 @@ const CSS = `
   align-items: center;
   flex-shrink: 0;
   width: 100%;
-  max-width: 420px;
   height: auto;
-  margin: 0 auto;
   overflow: hidden;
   background: transparent;
 }
@@ -1869,15 +1866,11 @@ const CSS = `
   align-items: center;
   gap: 24px;
   width: 100%;
-  padding: 24px;
+  padding: 32px;
   flex-shrink: 0;
 }
-@media (min-width: 640px) {
-  .tf-cardInner { padding: 32px; }
-}
 @media (min-width: 1024px) {
-  .tf-card { background: #111; height: 563px; justify-content: center; border-radius: 20px; }
-  .tf-card.tf-card-auto { height: auto; }
+  .tf-card { background: #111; border-radius: 20px; }
 }
 .tf-group {
   position: relative;
@@ -1961,6 +1954,8 @@ const CSS = `
 .tf-btnOff { background: #c0caff; color: #ecf0ff; cursor: not-allowed; }
 .tf-helper {
   width: 100%;
+  display: flex;
+  justify-content: center;
   text-align: center;
   color: #7c7c7c;
   font-family: var(--tf-body);
@@ -1968,6 +1963,13 @@ const CSS = `
   font-size: 14px;
   line-height: 20px;
   letter-spacing: -0.084px;
+}
+/* One line, as designed. The reset above sizes every <p> at 16px. */
+.tf-helper p {
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: -0.084px;
+  white-space: nowrap;
 }
 .tf-desktopOnly { display: none; }
 .tf-mobileOnly { display: block; white-space: nowrap; }
@@ -1982,7 +1984,7 @@ const CSS = `
   gap: 4px;
   min-width: 100%;
 }
-.tf-otpEmailRow { display: flex; align-items: center; gap: 6px; }
+.tf-otpEmailRow { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; max-width: 100%; }
 .tf-otpEmail, .tf-notYou {
   font-family: var(--tf-body);
   font-weight: 400;
@@ -1992,7 +1994,8 @@ const CSS = `
   text-align: center;
   color: #989898;
 }
-.tf-notYou { color: #5a45f9; cursor: pointer; transition: opacity 0.15s; }
+.tf-otpEmail { min-width: 0; overflow-wrap: anywhere; }
+.tf-notYou { color: #5a45f9; white-space: nowrap; cursor: pointer; transition: opacity 0.15s; }
 .tf-notYou:hover { opacity: 0.8; }
 .tf-otpRow {
   display: flex;
@@ -2417,23 +2420,13 @@ const CSS = `
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
   flex-shrink: 0;
   width: 100%;
   overflow: hidden;
   background: transparent;
 }
 @media (min-width: 1024px) {
-  /* Figma "Form": 500px-wide #111 panel (height follows the content, never fixed), centred over the 448px column. */
-  .tf-s-panel {
-    background: #111;
-    border-radius: 20px;
-    width: 500px;
-    max-width: none;
-    padding: 0 32px 32px;
-    left: 50%;
-    transform: translateX(-50%);
-  }
+  .tf-s-panel { background: #111; border-radius: 20px; }
 }
 .tf-s-content {
   display: flex;
