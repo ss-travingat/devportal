@@ -1559,6 +1559,7 @@ const GetFeaturedFlow = ({ notifyError, reportFailure }) => {
         }
         setIsLoading(false)
         if (res.user || res.explorerCard) prefillFrom(res.user, res.explorerCard)
+        setSignedIn(true)
         setStep("application")
     }
 
@@ -2041,16 +2042,16 @@ const CSS = `
 .tf-resend:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* ---- Application form (GetFeaturedFormStep + form.module.css) ---- */
+/* The Framer container owns the padding and corners. A radius or clipping
+   here, with no padding, cuts off the first label and the last button. */
 .tf-f-parent {
   width: 100%;
   display: inline-flex;
   flex-direction: column;
   justify-content: flex-start;
   align-items: flex-start;
-  padding: 32px;
+  padding: 0;
   background-color: #111111;
-  overflow: hidden;
-  border-radius: 20px;
   gap: 20px;
 }
 .tf-f-field {
