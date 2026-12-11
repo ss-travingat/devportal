@@ -7,6 +7,8 @@ import BrandLogo from "@/components/BrandLogo";
 import { OtpInput, type OtpInputHandle } from "@/components/OtpInput";
 
 const CODE_LENGTH = 6;
+/** Admins are Travingat staff only. The backend enforces the same rule. */
+const ADMIN_EMAIL = /^[^\s@]+@travingat\.com$/i;
 /** Frontend limit: one code per address per minute (the backend also limits). */
 const RESEND_COOLDOWN_SECONDS = 60;
 const emptyCode = () => Array<string>(CODE_LENGTH).fill("");
@@ -97,6 +99,10 @@ function LoginForm() {
     const trimmed = email.trim();
     if (!trimmed) {
       setError("Enter your email address.");
+      return;
+    }
+    if (!ADMIN_EMAIL.test(trimmed)) {
+      setError("Admins must use an @travingat.com email address.");
       return;
     }
 

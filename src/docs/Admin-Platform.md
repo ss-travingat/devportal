@@ -12,7 +12,7 @@ updatedAt: 2026-12-12
 
 ```mermaid
 flowchart TD
-    Staff["Team member"] -->|password login| Admin["admin.travingat.com"]
+    Staff["Team member"] -->|emailed code| Admin["admin.travingat.com"]
     Admin --> API["api.travingat.com"]
     Staff --> Dev["devportal.travingat.com\nMedia Engine & docs"]
     API -->|on profile save| Reval["Refreshes the public\nprofile page immediately"]
@@ -36,7 +36,7 @@ flowchart TD
 
 **Sign-in.** There is no password. An admin enters their email, gets a 6-digit code by email (valid 10 minutes, 5 wrong tries) and types it into six boxes. Only emails with an active admin account get a code; any other email sees the same "a code is on its way" message. A session lasts 24 hours from sign-in and is shared with devportal (`admin_session` cookie on `.travingat.com`). Sessions are stored on the server, so signing out or disabling an account ends them at once.
 
-**Who can sign in.** Admin accounts live in the backend's `admins` app, separate from user accounts. The first three are created by a migration: `deva@travingat.com` (super admin), `ravi@travingat.com` and `vishnu@travingat.com` (admins).
+**Who can sign in.** Admin accounts live in the backend's `admins` app, separate from user accounts. The first three are created by a migration: `deva@travingat.com` (super admin), `ravi@travingat.com` and `vishnu@travingat.com` (admins). Every admin and super admin must have an `@travingat.com` address (exactly that domain, not a subdomain): the super admin dashboard, `create_superadmin` and the account model itself refuse anything else, sign-in refuses other domains, and a session for an account outside the domain never works.
 
 | Role | Can |
 | :--- | :--- |
