@@ -88,7 +88,9 @@ async function handle(req: NextRequest) {
       return res;
     }
     if (isAuthenticated) {
-      const nextUrl = url.searchParams.get('next') || '/';
+      // Same-site paths only: "//other.site" would otherwise leave devportal.
+      const next = url.searchParams.get('next');
+      const nextUrl = next && next.startsWith('/') && !next.startsWith('//') ? next : '/';
       return NextResponse.redirect(new URL(nextUrl, req.url));
     }
     return NextResponse.next({ request: { headers: requestHeaders } });

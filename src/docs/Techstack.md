@@ -3,7 +3,7 @@ title: Architecture — Production Infrastructure
 description: How Travingat runs in production — services and domains, the Contabo host and its containers, the database and backups, storage buckets, background jobs, and security settings.
 category: Architecture
 author: Travingat Engineering
-updatedAt: 2026-11-29
+updatedAt: 2026-12-12
 ---
 
 # Architecture — Production Infrastructure
@@ -157,7 +157,7 @@ Browsers upload straight to R2 with presigned URLs, so files never pass through 
   | Link used, expired or unknown | Signed out; the link's email verifies with a code, prefilled (unknown link: plain sign-in) |
 
   The person-specific links are the waitlist "Confirm my spot" link (`/waitlist/confirm`, which only ever ends a different account's session and never signs anyone in: confirming a spot is not a login) and every sign-in link the backend issues with `users/magic_links.issue_magic_link` (`/auth/link?token=…`): the Get Featured approval email, "changes requested", "Your Explorer Card is Ready" (**Edit** and **Apply to get featured**), **Create your explorer card** in the welcome and "profile submitted" emails, and **Apply Again** in "application not selected". Any email button that opens a page about the recipient's own account uses one of these; only buttons to public pages (a published card or profile) are plain links. "Create your explorer card" still ends on `travingat.com/explorer-card`, now signed in as the recipient, so that page's button continues as them. Sending a newer link of the same purpose marks older ones used (not deleted), so an older email's button still asks its own address for a code. Each token (`MagicLinkToken`) has a `purpose` that picks the destination from a fixed list in the landing app, so a link never carries its own redirect. Older approval emails link to `/get-featured/auth`, which runs the same handler. Pages never decide this themselves: a page can't set cookies, so the link's route handler has already made the session the right one by the time a page reads it.
-- Admin and devportal login: a signed `admin_session` cookie issued by the backend (`HttpOnly`, `SameSite=Lax`, 24 hours).
+- Admin and devportal login: a 6-digit code emailed to an active admin account (backend `admins` app; no passwords), then an `admin_session` cookie (`HttpOnly`, `SameSite=Lax`, 24 hours). The cookie holds a random token matched against a server-side session, so signing out or disabling the account ends it at once. Super admins are only created with `manage.py create_superadmin`.
 - Django's own session and CSRF cookies: `SameSite=Strict`, `Secure` in production.
 
 **CORS:** the production origins (`travingat.com`, `www`, `app`, `admin`), the dev hosts, localhost, and any `https://*.travingat.com` subdomain.
@@ -166,7 +166,8 @@ Browsers upload straight to R2 with presigned URLs, so files never pass through 
 
 | Throttle | Limit |
 | :--- | :--- |
-| Admin login | 5 / minute |
+| Admin sign-in code request | 20 / hour per IP, 10 / hour per email |
+| Admin sign-in code verify | 30 / hour per IP, 20 / hour per email (and 5 wrong tries per code) |
 | OTP request | 20 / hour per IP, 10 / hour per email |
 | OTP verify | 20 / hour per IP and per email |
 | Explorer Card create | 10 / hour (5 / hour per email) |

@@ -27,7 +27,7 @@ Next.js App Router (Next 16, React 19) under `src/app/`. Pages: `/` (dashboard),
 ### Backend integration
 The app talks to the Django backend at `BACKEND_URL` (env, defaults to `http://127.0.0.1:8000`):
 - `src/lib/backend-client.ts` (`backendFetch`) is the shared fetch wrapper used by most `/api/media-engine/*` route handlers. It forwards the browser's `admin_session`/`cms_session` cookies to Django when present, and otherwise falls back to a static `Authorization: Bearer ${DEVPORTAL_API_TOKEN}` for server-to-server calls. It also special-cases `/api/media` to avoid a 301 (Django router trailing-slash redirect).
-- `src/app/api/admin/login/route.ts` posts credentials directly to Django's `/api/admin/login` and relays Django's `Set-Cookie` (the `admin_session` cookie) back to the browser — this cookie is the actual auth session, issued by Django, not by Next.js.
+- Sign-in is an emailed 6-digit code, two steps: `src/app/api/admin/login/request-code/route.ts` and `.../verify/route.ts` forward to Django's `/api/admin/login/request-code` and `/api/admin/login/verify` through `src/lib/admin-login-proxy.ts`, which relays Django's `Set-Cookie` (the `admin_session` cookie, stripped of `Domain=`) and `Retry-After` back to the browser — this cookie is the actual auth session, issued by Django (backend `admins` app, 24 hours, server-side), not by Next.js. The `/login` page (`src/app/login/page.tsx`, also served at `/signin`) asks for the email, then the code in six boxes (`src/components/OtpInput.tsx`); its `?next=` only accepts same-site paths.
 - Most routes under `src/app/api/media-engine/**` and `src/app/api/subscriptions/**` are proxy/BFF handlers: they accept the Next.js request, call the Django backend via `backendFetch`, and reshape/relay the response (with graceful offline fallbacks, e.g. `is_offline: true` when the backend is unreachable).
 - `src/app/api/docs/route.ts` is the one exception that is *not* backend-proxied: it reads/serves Markdown files with YAML frontmatter directly from `src/docs/` on disk (used by the `/tech-docs` pages).
 
@@ -50,7 +50,7 @@ Custom cookie-based session, not NextAuth/JWT-in-this-app. `src/proxy.ts` (Next.
 Tailwind CSS v4 via the Turbopack loader (`@tailwindcss/turbopack`, configured in `next.config.ts`), dark theme hardcoded in `layout.tsx` (`bg-[#121212]`), icons from `lucide-react`.
 
 ### Relation to other repos
-Sibling repo `../backend` is a Django project (apps: `core`, `users`, `profiles`, `waitlist`, `media_engine`, `devportal`, `system`) that owns the actual data and business logic (accounts, profiles and Explorer Cards, media processing pipeline, waitlist). This devportal app is purely an internal admin/ops client for it — treat Django as the source of truth and this repo's API routes as a proxy/auth layer, not a separate data layer (aside from the docs and the localStorage-only subscriptions noted above).
+Sibling repo `../backend` is a Django project (apps: `core`, `users`, `admins`, `profiles`, `waitlist`, `media_engine`, `devportal`, `system`) that owns the actual data and business logic (accounts, profiles and Explorer Cards, media processing pipeline, waitlist). This devportal app is purely an internal admin/ops client for it — treat Django as the source of truth and this repo's API routes as a proxy/auth layer, not a separate data layer (aside from the docs and the localStorage-only subscriptions noted above).
 
 ## Notes
 

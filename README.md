@@ -15,7 +15,7 @@ bun install
 bun dev            # http://localhost:3000
 ```
 
-Set `BACKEND_URL` (default `http://127.0.0.1:8000`) and, for server-to-server calls, `DEVPORTAL_API_TOKEN`. Sign in at `/login` with the admin password; the session cookie is issued by the backend.
+Set `BACKEND_URL` (default `http://127.0.0.1:8000`) and, for server-to-server calls, `DEVPORTAL_API_TOKEN`. Sign in at `/login` with an admin email and the 6-digit code it is sent; the session cookie is issued by the backend and shared with the admin dashboard.
 
 ```bash
 bun run lint

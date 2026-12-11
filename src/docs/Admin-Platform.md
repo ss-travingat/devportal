@@ -3,7 +3,7 @@ title: Admin Platform — Operations Dashboard
 description: What the Travingat team does in admin.travingat.com — profile review, Get Featured approvals, the profile editor and sample profiles, waitlist and users, and the recycle bin — and what each action changes.
 category: Architecture
 author: Travingat Engineering
-updatedAt: 2026-11-29
+updatedAt: 2026-12-12
 ---
 
 # Admin Platform — Operations Dashboard
@@ -32,8 +32,24 @@ flowchart TD
 | **Users** | Registered accounts with their card and profile; sample accounts are not listed |
 | **Waitlist** | Every signup with its context and funnel status |
 | **Recycle Bin** | Restore or permanently delete removed users, profiles and waitlist entries |
+| **Super Admin** | Super admins only: add admins, enable or disable accounts, remove super admin rights |
 
-Login is a shared password that sets a signed `admin_session` cookie (24 hours). The same session works in devportal.
+**Sign-in.** There is no password. An admin enters their email, gets a 6-digit code by email (valid 10 minutes, 5 wrong tries) and types it into six boxes. Only emails with an active admin account get a code; any other email sees the same "a code is on its way" message. A session lasts 24 hours from sign-in and is shared with devportal (`admin_session` cookie on `.travingat.com`). Sessions are stored on the server, so signing out or disabling an account ends them at once.
+
+**Who can sign in.** Admin accounts live in the backend's `admins` app, separate from user accounts. The first three are created by a migration: `deva@travingat.com` (super admin), `ravi@travingat.com` and `vishnu@travingat.com` (admins).
+
+| Role | Can |
+| :--- | :--- |
+| Admin | Everything in the dashboard and devportal |
+| Super admin | Also the **Super Admin** page: add admins, enable or disable any account but their own, and remove super admin rights from someone else |
+
+A super admin can never be created or promoted from the dashboard. It is done on the server, which is also the way back in if every super admin is locked out:
+
+```bash
+docker exec travingat-backend python manage.py create_superadmin name@travingat.com
+```
+
+It creates the account, or promotes an existing one and re-enables it if disabled.
 
 ---
 
@@ -118,5 +134,5 @@ Files younger than 24 hours are never listed. Its delete action **permanently re
 | :--- | :--- |
 | Framework | Next.js 16, React 19, TypeScript, Tailwind CSS 4 |
 | Data | TanStack Query over the backend API |
-| Auth | Shared password → `admin_session` cookie issued by the backend |
+| Auth | Emailed 6-digit code → 24-hour `admin_session` cookie issued by the backend (`admins` app) |
 | Hosting | Container on the Contabo VPS; see [Architecture](/tech-docs/Techstack) |
