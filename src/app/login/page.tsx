@@ -7,7 +7,8 @@ import BrandLogo from "@/components/BrandLogo";
 import { OtpInput, type OtpInputHandle } from "@/components/OtpInput";
 
 const CODE_LENGTH = 6;
-const RESEND_COOLDOWN_SECONDS = 30;
+/** Frontend limit: one code per address per minute (the backend also limits). */
+const RESEND_COOLDOWN_SECONDS = 60;
 const emptyCode = () => Array<string>(CODE_LENGTH).fill("");
 
 /** Only same-site paths: never send someone to another site after sign-in. */
@@ -17,14 +18,29 @@ function safeNext(value: string | null) {
     : "/";
 }
 
+/**
+ * Counts down to a deadline, in whole seconds. It reads the clock each tick
+ * (like the landing Get Featured form), so it stays right in a background tab.
+ */
 function useCountdown() {
-  const [seconds, setSeconds] = useState(0);
+  const [deadline, setDeadline] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    if (seconds <= 0) return;
-    const t = setTimeout(() => setSeconds((s) => Math.max(0, s - 1)), 1000);
-    return () => clearTimeout(t);
-  }, [seconds]);
-  return [seconds, setSeconds] as const;
+    if (deadline <= Date.now()) return;
+    const t = setInterval(() => {
+      const n = Date.now();
+      setNow(n);
+      if (n >= deadline) clearInterval(t);
+    }, 500);
+    return () => clearInterval(t);
+  }, [deadline]);
+  const start = (seconds: number) => {
+    const n = Date.now();
+    setNow(n);
+    setDeadline(n + seconds * 1000);
+  };
+  const seconds = Math.max(0, Math.ceil((deadline - now) / 1000));
+  return [seconds, start] as const;
 }
 
 type PostResult = {
@@ -62,6 +78,8 @@ function LoginForm() {
   const [lockoutSeconds, setLockoutSeconds] = useCountdown();
   const [resendSeconds, setResendSeconds] = useCountdown();
   const otpRef = useRef<OtpInputHandle>(null);
+  // Who the last code went to: within the cooldown, sending to them again just reopens the code step.
+  const [sentTo, setSentTo] = useState("");
 
   const locked = lockoutSeconds > 0;
 
@@ -82,6 +100,16 @@ function LoginForm() {
       return;
     }
 
+    if (resend && resendSeconds > 0) return;
+    const normalized = trimmed.toLowerCase();
+    if (!resend && resendSeconds > 0 && normalized === sentTo) {
+      // A code went to this address under a minute ago and it still works: don't send another.
+      setError("");
+      setNotice("");
+      setStep("code");
+      setTimeout(() => otpRef.current?.focus(0), 0);
+      return;
+    }
     setSubmitting(true);
     setError("");
     setNotice("");
@@ -89,8 +117,12 @@ function LoginForm() {
       const r = await post("/api/admin/login/request-code", { email: trimmed });
       if (!r.ok) {
         showFailure(r, "Couldn't send a code. Please try again.");
+        // A failed resend still waits, so the button can't be hammered.
+        if (resend)
+          setResendSeconds(Math.max(r.retryAfter, RESEND_COOLDOWN_SECONDS));
         return;
       }
+      setSentTo(normalized);
       setDigits(emptyCode());
       setStep("code");
       setResendSeconds(RESEND_COOLDOWN_SECONDS);
@@ -243,9 +275,6 @@ function LoginForm() {
                 </label>
                 <Mail className="absolute right-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-white/30" />
               </div>
-              <p className="text-[11px] text-white/40">
-                We&apos;ll email you a {CODE_LENGTH}-digit sign-in code.
-              </p>
             </div>
             {feedback}
             {submitButton("Send code", "Sending...", submitting || locked)}
