@@ -1,18 +1,20 @@
-'use client';
+"use client";
 
-import React, { Suspense, FormEvent, useState, useEffect, useRef } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { AlertTriangle, ArrowRight, RefreshCw, Mail } from 'lucide-react';
-import BrandLogo from '@/components/BrandLogo';
-import { OtpInput, type OtpInputHandle } from '@/components/OtpInput';
+import React, { Suspense, FormEvent, useState, useEffect, useRef } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { AlertTriangle, ArrowRight, RefreshCw, Mail } from "lucide-react";
+import BrandLogo from "@/components/BrandLogo";
+import { OtpInput, type OtpInputHandle } from "@/components/OtpInput";
 
 const CODE_LENGTH = 6;
 const RESEND_COOLDOWN_SECONDS = 30;
-const emptyCode = () => Array<string>(CODE_LENGTH).fill('');
+const emptyCode = () => Array<string>(CODE_LENGTH).fill("");
 
 /** Only same-site paths: never send someone to another site after sign-in. */
 function safeNext(value: string | null) {
-  return value && value.startsWith('/') && !value.startsWith('//') ? value : '/';
+  return value && value.startsWith("/") && !value.startsWith("//")
+    ? value
+    : "/";
 }
 
 function useCountdown() {
@@ -25,31 +27,38 @@ function useCountdown() {
   return [seconds, setSeconds] as const;
 }
 
-type PostResult = { ok: boolean; status: number; data: Record<string, unknown>; retryAfter: number };
+type PostResult = {
+  ok: boolean;
+  status: number;
+  data: Record<string, unknown>;
+  retryAfter: number;
+};
 
 async function post(path: string, body: unknown): Promise<PostResult> {
   const res = await fetch(path, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
   const retryAfter =
-    Number(data?.retry_after) || parseInt(res.headers.get('Retry-After') || '60', 10) || 60;
+    Number(data?.retry_after) ||
+    parseInt(res.headers.get("Retry-After") || "60", 10) ||
+    60;
   return { ok: res.ok, status: res.status, data, retryAfter };
 }
 
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const nextUrl = safeNext(searchParams.get('next'));
+  const nextUrl = safeNext(searchParams.get("next"));
 
-  const [step, setStep] = useState<'email' | 'code'>('email');
-  const [email, setEmail] = useState('');
+  const [step, setStep] = useState<"email" | "code">("email");
+  const [email, setEmail] = useState("");
   const [digits, setDigits] = useState<string[]>(emptyCode);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [lockoutSeconds, setLockoutSeconds] = useCountdown();
   const [resendSeconds, setResendSeconds] = useCountdown();
   const otpRef = useRef<OtpInputHandle>(null);
@@ -60,29 +69,38 @@ function LoginForm() {
   const showFailure = (r: PostResult, fallback: string) => {
     if (r.status === 429) {
       setLockoutSeconds(r.retryAfter);
-      setError('');
+      setError("");
       return;
     }
-    setError(typeof r.data?.error === 'string' ? r.data.error : fallback);
+    setError(typeof r.data?.error === "string" ? r.data.error : fallback);
   };
 
   const requestCode = async (resend = false) => {
     const trimmed = email.trim();
-    if (!trimmed) { setError('Enter your email address.'); return; }
+    if (!trimmed) {
+      setError("Enter your email address.");
+      return;
+    }
 
     setSubmitting(true);
-    setError('');
-    setNotice('');
+    setError("");
+    setNotice("");
     try {
-      const r = await post('/api/admin/login/request-code', { email: trimmed });
-      if (!r.ok) { showFailure(r, "Couldn't send a code. Please try again."); return; }
+      const r = await post("/api/admin/login/request-code", { email: trimmed });
+      if (!r.ok) {
+        showFailure(r, "Couldn't send a code. Please try again.");
+        return;
+      }
       setDigits(emptyCode());
-      setStep('code');
+      setStep("code");
       setResendSeconds(RESEND_COOLDOWN_SECONDS);
-      if (resend) setNotice('A new code is on its way. Earlier codes no longer work.');
+      if (resend)
+        setNotice("A new code is on its way. Earlier codes no longer work.");
       setTimeout(() => otpRef.current?.focus(0), 0);
     } catch {
-      setError('Network connection failed. Please ensure the backend is running.');
+      setError(
+        "Network connection failed. Please ensure the backend is running.",
+      );
     } finally {
       setSubmitting(false);
     }
@@ -90,13 +108,19 @@ function LoginForm() {
 
   const verify = async (code: string) => {
     if (submitting || locked) return;
-    if (code.length !== CODE_LENGTH) { setError(`Enter all ${CODE_LENGTH} digits.`); return; }
+    if (code.length !== CODE_LENGTH) {
+      setError(`Enter all ${CODE_LENGTH} digits.`);
+      return;
+    }
 
     setSubmitting(true);
-    setError('');
-    setNotice('');
+    setError("");
+    setNotice("");
     try {
-      const r = await post('/api/admin/login/verify', { email: email.trim(), code });
+      const r = await post("/api/admin/login/verify", {
+        email: email.trim(),
+        code,
+      });
       if (r.ok) {
         router.push(nextUrl);
         router.refresh();
@@ -104,7 +128,9 @@ function LoginForm() {
       }
       showFailure(r, "That code didn't work. Please try again.");
     } catch {
-      setError('Network connection failed. Please ensure the backend is running.');
+      setError(
+        "Network connection failed. Please ensure the backend is running.",
+      );
     }
     setDigits(emptyCode());
     setTimeout(() => otpRef.current?.focus(0), 0);
@@ -118,29 +144,42 @@ function LoginForm() {
 
   const onCodeSubmit = (e: FormEvent) => {
     e.preventDefault();
-    verify(digits.join(''));
+    verify(digits.join(""));
   };
 
-  const codeComplete = digits.every((d) => d !== '');
+  const codeComplete = digits.every((d) => d !== "");
 
   const feedback = locked ? (
-    <div role="alert" className="rounded-lg border border-amber-500/20 bg-amber-500/8 p-3 text-[12px] text-amber-400 flex items-start gap-2.5">
+    <div
+      role="alert"
+      className="rounded-lg border border-amber-500/20 bg-amber-500/8 p-3 text-[12px] text-amber-400 flex items-start gap-2.5"
+    >
       <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
       <span>
-        Too many attempts. Wait{' '}
-        <strong className="font-mono text-amber-200">{lockoutSeconds}s</strong> before retrying.
+        Too many attempts. Wait{" "}
+        <strong className="font-mono text-amber-200">{lockoutSeconds}s</strong>{" "}
+        before retrying.
       </span>
     </div>
   ) : error ? (
-    <div role="alert" className="rounded-lg border border-red-500/20 bg-red-500/8 p-3 text-[12px] text-red-400 flex items-start gap-2">
+    <div
+      role="alert"
+      className="rounded-lg border border-red-500/20 bg-red-500/8 p-3 text-[12px] text-red-400 flex items-start gap-2"
+    >
       <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
       <span>{error}</span>
     </div>
   ) : notice ? (
-    <p role="status" className="text-[12px] text-emerald-400/90">{notice}</p>
+    <p role="status" className="text-[12px] text-emerald-400/90">
+      {notice}
+    </p>
   ) : null;
 
-  const submitButton = (label: string, busyLabel: string, disabled: boolean) => (
+  const submitButton = (
+    label: string,
+    busyLabel: string,
+    disabled: boolean,
+  ) => (
     <button
       type="submit"
       disabled={disabled}
@@ -168,7 +207,9 @@ function LoginForm() {
           <BrandLogo size={22} className="text-white" />
         </div>
         <div>
-          <h1 className="text-[20px] font-bold tracking-tight text-white">Developer Portal</h1>
+          <h1 className="text-[20px] font-bold tracking-tight text-white">
+            Developer Portal
+          </h1>
           <p className="text-[12px] text-white/50 mt-1">
             Travingat internal infrastructure dashboard
           </p>
@@ -177,12 +218,9 @@ function LoginForm() {
 
       {/* Card */}
       <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/40 backdrop-blur-sm p-6 shadow-2xl space-y-5">
-        {step === 'email' ? (
+        {step === "email" ? (
           <form onSubmit={onEmailSubmit} className="space-y-4" noValidate>
             <div className="space-y-1.5">
-              <label htmlFor="admin-email" className="text-[12px] font-medium text-white/60">
-                Admin email
-              </label>
               <div className="relative">
                 <input
                   id="admin-email"
@@ -191,30 +229,44 @@ function LoginForm() {
                   autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@travingat.com"
+                  // Blank, not empty: :placeholder-shown tells the label whether the field is empty.
+                  placeholder=" "
                   disabled={submitting || locked}
-                  className="w-full pl-4 pr-10 py-2.5 text-[13px] bg-zinc-950/80 border border-zinc-800 rounded-lg text-white placeholder-zinc-600 focus:outline-none focus:border-zinc-600 focus:ring-1 focus:ring-zinc-700/50 transition-colors disabled:opacity-50"
+                  className="peer h-12 w-full pl-4 pr-10 text-[13px] bg-transparent border border-zinc-800 rounded-lg text-white outline-none hover:border-zinc-700 focus:border-zinc-500 transition-colors disabled:opacity-50"
                   autoFocus
                 />
+                {/* Floating label: inside the box when empty, on the top border when focused or filled. */}
+                <label
+                  htmlFor="admin-email"
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 px-1 text-[13px] text-white/40 bg-[#121213] transition-all duration-150 peer-focus:top-0 peer-focus:text-[11px] peer-focus:text-white/80 peer-[:not(:placeholder-shown)]:top-0 peer-[:not(:placeholder-shown)]:text-[11px] peer-disabled:opacity-50"
+                >
+                  Admin email
+                </label>
                 <Mail className="absolute right-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-white/30" />
               </div>
-              <p className="text-[11px] text-white/40">We&apos;ll email you a {CODE_LENGTH}-digit sign-in code.</p>
+              <p className="text-[11px] text-white/40">
+                We&apos;ll email you a {CODE_LENGTH}-digit sign-in code.
+              </p>
             </div>
             {feedback}
-            {submitButton('Send code', 'Sending...', submitting || locked)}
+            {submitButton("Send code", "Sending...", submitting || locked)}
           </form>
         ) : (
           <form onSubmit={onCodeSubmit} className="space-y-4">
             <p className="text-[12px] text-white/50 leading-relaxed">
-              If <span className="text-white/80 font-medium break-all">{email.trim()}</span> has admin access, a{' '}
-              {CODE_LENGTH}-digit code is on its way. It expires in 10 minutes.
+              If{" "}
+              <span className="text-white/80 font-medium break-all">
+                {email.trim()}
+              </span>{" "}
+              has admin access, a {CODE_LENGTH}-digit code is on its way. It
+              expires in 10 minutes.
             </p>
             <OtpInput
               ref={otpRef}
               value={digits}
               onChange={(next) => {
                 setDigits(next);
-                if (error) setError('');
+                if (error) setError("");
               }}
               onComplete={verify}
               disabled={submitting || locked}
@@ -222,11 +274,20 @@ function LoginForm() {
               autoFocus
             />
             {feedback}
-            {submitButton('Sign in', 'Verifying...', submitting || locked || !codeComplete)}
+            {submitButton(
+              "Sign in",
+              "Verifying...",
+              submitting || locked || !codeComplete,
+            )}
             <div className="flex items-center justify-between text-[12px]">
               <button
                 type="button"
-                onClick={() => { setStep('email'); setDigits(emptyCode()); setError(''); setNotice(''); }}
+                onClick={() => {
+                  setStep("email");
+                  setDigits(emptyCode());
+                  setError("");
+                  setNotice("");
+                }}
                 disabled={submitting}
                 className="text-white/45 hover:text-white transition-colors disabled:opacity-50 cursor-pointer"
               >
@@ -238,7 +299,9 @@ function LoginForm() {
                 disabled={submitting || locked || resendSeconds > 0}
                 className="text-white/70 hover:text-white transition-colors disabled:text-white/30 disabled:cursor-not-allowed cursor-pointer"
               >
-                {resendSeconds > 0 ? `Resend code in ${resendSeconds}s` : 'Resend code'}
+                {resendSeconds > 0
+                  ? `Resend code in ${resendSeconds}s`
+                  : "Resend code"}
               </button>
             </div>
           </form>
@@ -256,12 +319,14 @@ export default function LoginPage() {
         className="pointer-events-none fixed inset-0 opacity-30"
         style={{
           background:
-            'radial-gradient(ellipse 60% 50% at 50% 0%, rgba(90,69,249,0.12) 0%, transparent 70%)',
+            "radial-gradient(ellipse 60% 50% at 50% 0%, rgba(90,69,249,0.12) 0%, transparent 70%)",
         }}
       />
       <Suspense
         fallback={
-          <div className="text-white/30 text-[13px] animate-pulse">Loading...</div>
+          <div className="text-white/30 text-[13px] animate-pulse">
+            Loading...
+          </div>
         }
       >
         <LoginForm />
