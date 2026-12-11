@@ -156,9 +156,8 @@ function LoginForm() {
     >
       <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
       <span>
-        Too many attempts. Wait{" "}
-        <strong className="font-mono text-amber-200">{lockoutSeconds}s</strong>{" "}
-        before retrying.
+        Too many attempts. You can try again in{" "}
+        <strong className="font-mono text-amber-200">{lockoutSeconds}s</strong>.
       </span>
     </div>
   ) : error ? (
@@ -200,7 +199,7 @@ function LoginForm() {
   );
 
   return (
-    <div className="w-full max-w-[380px] space-y-6">
+    <div className="w-full max-w-95 space-y-6">
       {/* Brand */}
       <div className="flex flex-col items-center gap-4 text-center">
         <div className="w-11 h-11 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center shadow-lg">
