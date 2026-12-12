@@ -306,9 +306,9 @@ export default function HomePage() {
           </div>
         </a>
 
-        {/* Design System */}
+        {/* Design System: the Storybook parts library, behind the same sign-in as devportal */}
         <a
-          href="https://app.travingat.com/designsystem"
+          href={process.env.NEXT_PUBLIC_DESIGN_SYSTEM_URL || "https://design.travingat.com"}
           target="_blank"
           rel="noopener noreferrer"
           className="group relative p-5 bg-zinc-900/40 hover:bg-zinc-900/70 border border-zinc-800/60 hover:border-zinc-700/80 rounded-xl cursor-pointer transition-all duration-200 flex flex-col justify-between"
@@ -319,18 +319,18 @@ export default function HomePage() {
                 <Palette className="w-4 h-4 text-white" />
               </div>
               <span className="text-[10px] font-mono px-2 py-0.5 rounded-md border border-zinc-700/40 bg-zinc-800/40 text-white">
-                Landing
+                Storybook
               </span>
             </div>
 
             <h2 className="text-[15px] font-semibold text-white mb-1.5">Design System</h2>
             <p className="text-[12px] text-white/60 leading-relaxed">
-              Visual foundations, color palettes, typography, and core components for the Travingat platform.
+              Every primitive, component and screen for the website and the app, reviewed in Storybook. Same sign-in as devportal.
             </p>
           </div>
 
           <div className="mt-5 pt-4 border-t border-zinc-800/60 flex items-center justify-between text-[12px]">
-            <span className="text-white/30 font-mono text-[11px]">app.travingat.com</span>
+            <span className="text-white/30 font-mono text-[11px]">design.travingat.com</span>
             <span className="inline-flex items-center gap-1 font-medium text-white group-hover:translate-x-0.5 transition-transform">
               View <ExternalLink className="w-3 h-3" />
             </span>
