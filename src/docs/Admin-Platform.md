@@ -34,7 +34,7 @@ flowchart TD
 | **Recycle Bin** | Restore or permanently delete removed users, profiles and waitlist entries |
 | **Super Admin** | Super admins only: add admins, enable or disable accounts, remove super admin rights |
 
-**Sign-in.** There is no password. An admin enters their email, gets a 6-digit code by email (valid 10 minutes, 5 wrong tries) and types it into six boxes. Only emails with an active admin account get a code; any other email sees the same "a code is on its way" message. A session lasts 24 hours from sign-in and is shared with devportal and the design system's Storybook at `design.travingat.com` (`admin_session` cookie on `.travingat.com`), so one sign-in covers all three. Sessions are stored on the server, so signing out or disabling an account ends them at once (the design system rechecks at most a minute later: its nginx asks the backend's `GET /api/admin/session/check` and keeps each answer for a minute; see `deploy/nginx.conf` in the design-system repo). Its sign-in page is a copy of devportal's.
+**Sign-in.** There is no password. An admin enters their email, gets a 6-digit code by email (valid 10 minutes, 5 wrong tries) and types it into six boxes. Only emails with an active admin account get a code; any other email sees the same "a code is on its way" message. A session lasts 7 days from sign-in (Cloudflare Access in front of the admin dashboard and devportal separately asks for a PIN every 24 hours) and is shared with devportal and the design system's Storybook at `design.travingat.com` (`admin_session` cookie on `.travingat.com`), so one sign-in covers all three. Sessions are stored on the server, so signing out or disabling an account ends them at once (the design system rechecks at most a minute later: its nginx asks the backend's `GET /api/admin/session/check` and keeps each answer for a minute; see `deploy/nginx.conf` in the design-system repo). Its sign-in page is a copy of devportal's.
 
 **Who can sign in.** Admin accounts live in the backend's `admins` app, separate from user accounts. The first three are created by a migration: `deva@travingat.com` (super admin), `ravi@travingat.com` and `vishnu@travingat.com` (admins). Every admin and super admin must have an `@travingat.com` address (exactly that domain, not a subdomain): the super admin dashboard, `create_superadmin` and the account model itself refuse anything else, sign-in refuses other domains, and a session for an account outside the domain never works.
 
@@ -134,5 +134,5 @@ Files younger than 24 hours are never listed. Its delete action **permanently re
 | :--- | :--- |
 | Framework | Next.js 16, React 19, TypeScript, Tailwind CSS 4 |
 | Data | TanStack Query over the backend API |
-| Auth | Emailed 6-digit code → 24-hour `admin_session` cookie issued by the backend (`admins` app) |
+| Auth | Emailed 6-digit code → 7-day `admin_session` cookie (behind a Cloudflare Access PIN every 24 hours) issued by the backend (`admins` app) |
 | Hosting | Container on the Contabo VPS; see [Architecture](/tech-docs/Techstack) |

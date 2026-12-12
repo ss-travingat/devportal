@@ -207,7 +207,7 @@ Sign-in is a 6-digit code emailed to the admin's address (see [Admin Platform](/
 | :--- | :--- |
 | No code arrives | The email must belong to an **active** admin account (other addresses get the same message but no email). Codes are sent by the `travingat-celery-maintenance` worker: `docker logs --since 10m travingat-celery-maintenance 2>&1 \| grep send_admin_login_code` (each send logs `succeeded` or an error) |
 | "Too many attempts" | Rate limits per IP and per email; wait for the countdown |
-| Signed out unexpectedly | Sessions end 24 hours after sign-in, or when a super admin disables the account |
+| Signed out unexpectedly | Sessions end 7 days after sign-in (the Cloudflare PIN is asked every 24 hours), or when a super admin disables the account |
 | Every super admin locked out | On the server: `docker exec travingat-backend python manage.py create_superadmin name@travingat.com` |
 
 ---
