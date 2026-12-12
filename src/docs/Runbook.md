@@ -28,7 +28,7 @@ Use this page when production is down, when you need to restore the database, or
 | SSH | `ssh -i <deploy key> root@<server-ip>` |
 | Code on the server | `/root/travingat/backend`, `/root/travingat/travingat-landing`, `/root/travingat/travingat-admin` (the workflow defaults; overridden by the `BACKEND_PATH` / `LANDING_PATH` / `ADMIN_PATH` secrets if those are set) |
 | Env files | `.env.prod` in each repo folder, with master copies `~/.env.backend`, `~/.env.landing`, `~/.env.admin` (the deploy restores `.env.prod` from these) |
-| Containers | `travingat-backend`, `travingat-db`, `travingat-redis`, `travingat-celery-image`, `travingat-celery-thumbnail`, `travingat-celery-maintenance`, `travingat-celery-beat`, `nginx-proxy`, `travingat-landing`, `travingat-admin` |
+| Containers | `travingat-backend`, `travingat-db`, `travingat-redis`, `travingat-celery-image`, `travingat-celery-thumbnail`, `travingat-celery-maintenance`, `travingat-celery-email`, `travingat-celery-beat`, `nginx-proxy`, `travingat-landing`, `travingat-admin` |
 | Docker network | `travingat-net` (external; created by the deploy scripts) |
 | Database volume | `postgres_data` (Docker named volume, usually `backend_postgres_data`) |
 | Backups in R2 | bucket `travingat-db-backups`: `backups/hourly/db_backup_travingat_prod_<YYYYMMDD_HHMMSS>.dump` (24 h) and `backups/daily/travingat_prod_<YYYYMMDD>.dump` (30 days) |
@@ -141,6 +141,9 @@ docker restart travingat-backend
    ```bash
    docker exec travingat-redis redis-cli ping    # expect PONG
    ```
+   Redis needs a password (`REDIS_PASSWORD` in `.env.prod`); the container has it set for `redis-cli`, so the
+   command above works as is. `NOAUTH` or `WRONGPASS` in the app logs means `REDIS_PASSWORD` changed without
+   the other containers being recreated: run `bash scripts/deploy_production.sh`.
 
 ### 1.6 Backups not happening
 
@@ -158,7 +161,19 @@ docker exec travingat-celery-maintenance python scripts/backup_to_r2.py
 
 `Missing Cloudflare R2 credentials` means the `R2_*` variables are missing from `.env.prod`.
 
+Each successful backup pings `BACKUP_HEARTBEAT_URL` (an Uptime Kuma push monitor), which alerts after 2 hours
+without a ping. If that alert fires, start with the log command above. Backups use `BACKUP_R2_ACCESS_KEY_ID` /
+`BACKUP_R2_SECRET_ACCESS_KEY` when set (a key that can only reach the backup bucket), else the app's `R2_*` key.
+With `BACKUP_PRUNE=false` the job deletes nothing and the bucket's lifecycle rules expire old dumps.
+
 ### 1.7 A deploy broke something: roll back
+
+The backend deploy (`scripts/deploy_production.sh`) checks for you first. It runs migrations and collectstatic in a
+throwaway container while the old API keeps serving, then starts the new API and waits up to 3 minutes for its
+healthcheck. If migrations fail, nothing was restarted. If the new API never turns healthy, the script puts the
+previous image back (tag `travingat-backend:previous`), leaves the workers on the old image, and the GitHub
+Action fails. Look for `Rolling the API back` in the job log. Migrations that already ran stay applied, which is
+why migrations must be additive: add columns and tables in one release, drop them in a later one.
 
 Preferred: on your machine, revert the bad commit and push. The normal deploy then runs.
 
@@ -205,7 +220,7 @@ Sign-in is a 6-digit code emailed to the admin's address (see [Admin Platform](/
 
 | Symptom | Check |
 | :--- | :--- |
-| No code arrives | The email must belong to an **active** admin account (other addresses get the same message but no email). Codes are sent by the `travingat-celery-maintenance` worker: `docker logs --since 10m travingat-celery-maintenance 2>&1 \| grep send_admin_login_code` (each send logs `succeeded` or an error) |
+| No code arrives | The email must belong to an **active** admin account (other addresses get the same message but no email). Codes are sent by the `travingat-celery-email` worker: `docker logs --since 10m travingat-celery-email 2>&1 \| grep send_admin_login_code` (each send logs `succeeded` or an error) |
 | "Too many attempts" | Rate limits per IP and per email; wait for the countdown |
 | Signed out unexpectedly | Sessions end 7 days after sign-in (the Cloudflare PIN is asked every 24 hours), or when a super admin disables the account |
 | Every super admin locked out | On the server: `docker exec travingat-backend python manage.py create_superadmin name@travingat.com` |
@@ -234,8 +249,8 @@ flowchart LR
   import os, boto3
   s3 = boto3.client("s3", region_name="auto",
       endpoint_url=f"https://{os.environ['R2_ACCOUNT_ID']}.r2.cloudflarestorage.com",
-      aws_access_key_id=os.environ["R2_ACCESS_KEY_ID"],
-      aws_secret_access_key=os.environ["R2_SECRET_ACCESS_KEY"])
+      aws_access_key_id=os.getenv("BACKUP_R2_ACCESS_KEY_ID") or os.environ["R2_ACCESS_KEY_ID"],
+      aws_secret_access_key=os.getenv("BACKUP_R2_SECRET_ACCESS_KEY") or os.environ["R2_SECRET_ACCESS_KEY"])
   bucket = os.getenv("R2_BACKUP_BUCKET", "travingat-db-backups")
   for prefix in ("backups/hourly/", "backups/daily/"):
       objs = s3.list_objects_v2(Bucket=bucket, Prefix=prefix).get("Contents", [])
@@ -254,8 +269,8 @@ docker exec -i -e KEY="$KEY" travingat-backend python - <<'EOF'
 import os, boto3
 s3 = boto3.client("s3", region_name="auto",
     endpoint_url=f"https://{os.environ['R2_ACCOUNT_ID']}.r2.cloudflarestorage.com",
-    aws_access_key_id=os.environ["R2_ACCESS_KEY_ID"],
-    aws_secret_access_key=os.environ["R2_SECRET_ACCESS_KEY"])
+    aws_access_key_id=os.getenv("BACKUP_R2_ACCESS_KEY_ID") or os.environ["R2_ACCESS_KEY_ID"],
+    aws_secret_access_key=os.getenv("BACKUP_R2_SECRET_ACCESS_KEY") or os.environ["R2_SECRET_ACCESS_KEY"])
 s3.download_file(os.getenv("R2_BACKUP_BUCKET", "travingat-db-backups"), os.environ["KEY"], "/tmp/restore.dump")
 print("downloaded", os.path.getsize("/tmp/restore.dump"), "bytes")
 EOF
@@ -287,7 +302,7 @@ docker exec travingat-db dropdb -U travingat_user restore_check
 ### Step 4: Stop everything that writes, and take a safety dump
 
 ```bash
-docker stop travingat-backend travingat-celery-image travingat-celery-thumbnail travingat-celery-maintenance travingat-celery-beat
+docker stop travingat-backend travingat-celery-image travingat-celery-thumbnail travingat-celery-maintenance travingat-celery-email travingat-celery-beat
 docker exec travingat-db pg_dump -U travingat_user -Fc travingat_prod > ~/backups/before-restore-$(date +%F_%H%M).dump
 ```
 
@@ -319,6 +334,31 @@ docker exec travingat-backend python manage.py profile_image_census --compare /t
 Finally, open a few profiles and an Explorer Card on the site.
 
 > **Older backups and code:** if the backup predates a migration, starting the current code re-runs the newer migrations on it, which is normal. If the backup is *newer* than the code (after a rollback), deploy the matching code first.
+
+---
+
+### Monthly restore drill
+
+A backup you have never restored is a guess. Once a month, on your own machine:
+
+1. Download the latest daily dump (`backups/daily/`) with the Step 1 and 2 snippets, then `scp` it from the
+   server to your machine.
+2. Restore it into a throwaway Postgres 18:
+   ```bash
+   docker run -d --name restore-drill -e POSTGRES_PASSWORD=drill -p 55433:5432 postgres:18-alpine
+   sleep 5
+   docker exec -i restore-drill pg_restore -U postgres -d postgres --no-owner < restore.dump
+   ```
+3. Compare it with production. Open a tunnel to the production database (its port is bound to the server's
+   `127.0.0.1`), then run the parity script from the backend repo. It prints table, row-count and sequence
+   differences; a few rows written since the dump are expected, missing tables are not:
+   ```bash
+   ssh -i ~/travingat-vps/travingat-server -N -L 55434:127.0.0.1:5432 root@<server-ip> &
+   python scripts/verify_db_parity.py \
+     --source-url "postgres://travingat_user:<DB_PASSWORD>@127.0.0.1:55434/travingat_prod" \
+     --target-url "postgres://postgres:drill@127.0.0.1:55433/postgres"
+   ```
+4. Note the date and the dump's size in the incident log, then `docker rm -f restore-drill`.
 
 ---
 
@@ -368,7 +408,7 @@ These files hold every secret: database password, R2 keys, email, `REVALIDATION_
 
 ```bash
 # on the OLD server
-docker stop travingat-backend travingat-celery-image travingat-celery-thumbnail travingat-celery-maintenance travingat-celery-beat
+docker stop travingat-backend travingat-celery-image travingat-celery-thumbnail travingat-celery-maintenance travingat-celery-email travingat-celery-beat
 docker exec travingat-db pg_dump -U travingat_user -Fc travingat_prod > ~/backups/final-move.dump && ls -lh ~/backups/final-move.dump
 ```
 

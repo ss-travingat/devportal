@@ -72,10 +72,11 @@ flowchart TD
 | :--- | :--- | :--- |
 | `travingat-backend` | Django API served by Daphne (port 8000) | none set |
 | `travingat-db` | PostgreSQL 18 Alpine, volume `postgres_data` | 1 CPU, 2048 MB |
-| `travingat-redis` | Redis 7: Celery broker, Channels layer, cache | none set |
+| `travingat-redis` | Redis 7: Celery broker, Channels layer, cache. Password, AOF on volume `redis_data`, `maxmemory 1gb` with `noeviction` (writes fail when full, nothing is dropped) | none set |
 | `travingat-celery-image` | Worker for the `images` queue, 2 processes | 1 CPU, 1536 MB |
 | `travingat-celery-thumbnail` | Worker for the `thumbnails` queue, 2 processes | 1 CPU, 1536 MB |
 | `travingat-celery-maintenance` | Worker for the `maintenance` queue | none set |
+| `travingat-celery-email` | Worker for the `email` queue (sign-in codes), 2 processes | 0.5 CPU, 512 MB |
 | `travingat-celery-beat` | Schedules the periodic jobs | none set |
 | `nginx-proxy` | Routes `*.travingat.com` to containers by `VIRTUAL_HOST`; the only public port (80) | none set |
 | `travingat-landing`, `travingat-admin` | Next.js apps (port 3000), from each repo's own `docker-compose.prod.yml` | 1 CPU, 1536 MB each |

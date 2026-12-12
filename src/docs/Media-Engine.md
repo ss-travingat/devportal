@@ -189,6 +189,7 @@ Other photo pickers (country, collection, about and bulk uploads) don't take HEI
 | `thumbnails` | Thumbnail generation | `travingat-celery-thumbnail` (2 processes) |
 | `videos` | Video processing | **none** |
 | `maintenance` | Raw cleanup, scans, restore, database backup, storage reconciliation, sandbox cleanup | `travingat-celery-maintenance` |
+| `email` | Sign-in codes (OTP and admin) and the "profile submitted" email, kept apart so a long maintenance job never delays a code | `travingat-celery-email` (2 processes) |
 
 **Retries:** up to 3 attempts with exponential backoff. Two cases are not retried:
 - a corrupt or unreadable source is moved to the recycle bin;
