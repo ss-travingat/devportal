@@ -28,7 +28,8 @@ interface OtpInputProps {
  * A row of single-digit boxes for a one-time code. Typing moves to the next
  * box, Backspace on an empty box goes back, arrow keys move, and pasting (or
  * the phone's code autofill) fills every box at once.
- * Same behaviour as travingat-admin's components/ui/OtpInput.tsx.
+ * Same behaviour as travingat-admin's components/ui/OtpInput.tsx. The design system's
+ * sign-in (design-system/login/OtpInput.tsx) is a copy of this file: change both.
  */
 export const OtpInput = forwardRef<OtpInputHandle, OtpInputProps>(function OtpInput(
   { value, onChange, onComplete, disabled = false, invalid = false, autoFocus = false },

@@ -1,5 +1,8 @@
 "use client";
 
+// The design system's sign-in (design-system/login/LoginPage.tsx, design.travingat.com) is a copy
+// of this page: change both.
+
 import React, { Suspense, FormEvent, useState, useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AlertTriangle, ArrowRight, RefreshCw, Mail } from "lucide-react";
