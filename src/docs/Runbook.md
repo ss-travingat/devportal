@@ -229,6 +229,19 @@ Sign-in is a 6-digit code emailed to the admin's address (see [Admin Platform](/
 | "Too many attempts" | Rate limits per IP and per email; wait for the countdown |
 | Signed out unexpectedly | Sessions end 7 days after sign-in (the Cloudflare PIN is asked every 24 hours), or when a super admin disables the account |
 | Every super admin locked out | On the server: `docker exec travingat-backend python manage.py create_superadmin name@travingat.com` |
+| "Sign-in is briefly unavailable" (503) | Redis is down, so the code limits can't be checked and verify refuses: see 1.4 and `docker ps \| grep redis` |
+
+### 1.11 Users don't get sign-in codes or emails
+
+All mail goes out from the `travingat-celery-email` worker through one Gmail account.
+
+| Symptom | Check |
+| :--- | :--- |
+| No emails at all | `docker logs --since 30m travingat-celery-email 2>&1 \| grep -i -E "error\|retry"`. `Daily user sending limit exceeded` means Gmail's daily cap: nothing to do but wait for it to reset (the budget below should warn first) |
+| Waitlist or "card is ready" emails missing, codes fine | The daily budget is at 90%: `docker logs --since 24h travingat-backend 2>&1 \| grep "Email budget"`. On Workspace Gmail raise `EMAIL_DAILY_BUDGET` to 2000 in `.env.prod` |
+| One person gets no waitlist email | At most one per 2 minutes and 3 a day per address; the page still says it was sent |
+| "Too many wrong codes" for one person | 20 wrong codes in a day from one network locks that email there for an hour; it ends on its own |
+| "Account removed. Please contact support." | The account was deleted or disabled in admin (Users page) |
 
 ---
 

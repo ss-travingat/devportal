@@ -3,7 +3,7 @@ title: Architecture — Production Infrastructure
 description: How Travingat runs in production — services and domains, the Contabo host and its containers, the database and backups, storage buckets, background jobs, and security settings.
 category: Architecture
 author: Travingat Engineering
-updatedAt: 2026-12-12
+updatedAt: 2026-12-14
 ---
 
 # Architecture — Production Infrastructure
@@ -169,13 +169,27 @@ Browsers upload straight to R2 with presigned URLs, so files never pass through 
 | :--- | :--- |
 | Admin sign-in code request | 20 / hour per IP, 10 / hour per email |
 | Admin sign-in code verify | 30 / hour per IP, 20 / hour per email (and 5 wrong tries per code) |
-| OTP request | 20 / hour per IP, 10 / hour per email |
-| OTP verify | 20 / hour per IP and per email |
+| OTP request | 20 / hour per IP, 5 / hour per email (a WARNING is logged at 300 codes an hour site-wide) |
+| OTP verify | 20 / hour per IP and per email, 5 wrong tries per code, and 20 wrong codes a day per email and network (then locked for an hour) |
 | Explorer Card create | 10 / hour (5 / hour per email) |
 | Explorer Card read | 60 / minute |
 | Explorer Card update | 30 / minute |
 | Upload presign | 1,000 / hour per signed-in user (per IP for admin sessions) |
 | Media Engine optimize | 1,000 / hour per signed-in user |
+| Waitlist confirmation email | 1 per 2 minutes and 3 a day per address (the sign-up still succeeds) |
+
+Limits count IPv6 visitors per /64 network (one home or phone gets a whole /64), and IPv4 per address. If Redis
+can't be reached, the two code-verify limits refuse with **503** and `Retry-After: 30` ("Sign-in is briefly
+unavailable") rather than letting guesses through; every other limit lets the request through.
+
+User sign-in codes are 4 digits today. `request-otp` answers `code_length`, and every sign-in form (both landing
+forms and the Framer component) shows that many boxes, so switching to 6 digits is the backend setting
+`USER_OTP_DIGITS=6`. Verify accepts 4 or 6 digits either way.
+
+**Email budget:** all mail goes through one Gmail account, which refuses mail past its daily limit (sign-in codes
+included). The backend counts every email per UTC day (`core/mail_budget.py`): a WARNING at 70% of
+`EMAIL_DAILY_BUDGET` (default 500), and from 90% the waitlist confirmation and "Explorer Card is ready" emails are
+skipped so what is left goes to sign-in codes.
 
 **Observability**
 - JSON logs carry a request ID (`X-Request-ID`) from `RequestIDMiddleware`.

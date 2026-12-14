@@ -3,7 +3,7 @@ title: Waitlist & Early Access
 description: How early-access signups are captured, confirmed and tracked, what each waitlist entry records, and how it connects to user accounts and the Get Featured funnel.
 category: Product
 author: Travingat Engineering
-updatedAt: 2026-11-27
+updatedAt: 2026-12-14
 ---
 
 # Waitlist & Early Access
@@ -26,7 +26,7 @@ flowchart LR
 2. **Confirm:** a "Confirm your spot" email links to `app.travingat.com/waitlist/confirm?token=…`. Clicking it confirms the entry and nothing more: **confirming a spot never signs anyone in** (since 2026-12-01). The only ways into an account are an email code and a magic link, so `/get-featured` and "Create explorer card" on the next page ask for the email and a code. The link was still sent to one address, so if a *different* account is signed in on that browser it is signed out (on the server too); the same address already signed in stays signed in. The landing route asks `POST /api/waitlist/confirm-info` whose link it is before confirming (`POST /api/waitlist/confirm`, which issues no tokens and ignores the old `sign_in` flag).
 3. **Welcome:** a "Welcome to Travingat" email is sent once per person, whichever way they arrive (waitlist confirmation or Get Featured). `welcome_email_sent_at` stops it being sent twice.
 4. **Context:** browser, device, country, city and IP are recorded automatically.
-5. **Repeat signups:** an email that's already confirmed gets a "you're already on the list" response. An unconfirmed one gets a fresh confirmation email instead of a duplicate entry.
+5. **Repeat signups:** an email that's already confirmed gets a "you're already on the list" response. An unconfirmed one gets a fresh confirmation email instead of a duplicate entry, at most one every 2 minutes and 3 a day per address. The confirmation is sent by the email worker (3 retries) and skipped once the day's email budget is at 90%; the visitor sees the same answer either way. An address whose account was removed or disabled gets "Account removed. Please contact support." (403) and no email.
 
 ---
 

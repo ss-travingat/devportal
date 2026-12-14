@@ -3,7 +3,7 @@ title: Explorer Cards — Shareable Travel Passport
 description: How a traveler creates, edits and shares an Explorer Card, what the card stores versus what it reads from the user, and how card and profile photos and countries relate.
 category: Product
 author: Travingat Engineering
-updatedAt: 2026-11-29
+updatedAt: 2026-12-14
 ---
 
 # Explorer Cards — Shareable Travel Passport
@@ -33,7 +33,7 @@ flowchart LR
    Each style can have its own cover crop, so all three styles look intentional.
 3. On submit:
    - the card is saved and its photos are queued for optimisation;
-   - an email ("Your Explorer Card is Ready") is sent the first time the card is created, at most once every 30 minutes. Its edit button is a one-time sign-in link for the owner (`/auth/link?token=…`, 7 days), never a bare page: on a shared browser it signs anyone else out and opens the owner's card. Once used or expired it asks the owner's email for a code, prefilled (`/join/explorercard?email=…`). Its **Apply to get featured** button is the owner's sign-in link too, to the Get Featured page.
+   - an email ("Your Explorer Card is Ready") is sent the first time the card is created, at most once every 30 minutes, by the email worker (3 retries; skipped once the day's email budget is at 90%). Its edit button is a one-time sign-in link for the owner (`/auth/link?token=…`, 7 days), never a bare page: on a shared browser it signs anyone else out and opens the owner's card. Once used or expired it asks the owner's email for a code, prefilled (`/join/explorercard?email=…`). Its **Apply to get featured** button is the owner's sign-in link too, to the Get Featured page.
 
 The **Create your explorer card** buttons in the welcome and "profile submitted" emails are the same kind of link (purpose `explorer_card_start`): they sign the recipient in (and anyone else out), then show `travingat.com/explorer-card`, whose button continues as the recipient.
 
