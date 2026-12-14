@@ -138,7 +138,7 @@ A nightly job (`core.celery.purge_recycle_bin_task`, runs at 02:00 UTC on the ma
 - user avatars and covers, and Explorer Card photos;
 - photos of soft-deleted profiles and users, which count as in use because they can be restored.
 
-Files younger than 24 hours are never listed. Its delete action **permanently removes files from R2**, so review the list first; it skips any file that became referenced since the scan.
+Files younger than 24 hours are never listed. Its delete action **permanently removes files from R2**, so review the list first; it skips any file that became referenced since the scan. Each delete run records who ran it (the signed-in admin's email, or "service token" when devportal called without an admin session), their IP and every key it deleted, in one `ORPHAN_CLEANUP_RUN` row of `media_engine_usageevent`, and logs a WARNING line naming the admin (since 2026-12-14; the cleanup of 2026-12-08 left no record of who ran it).
 
 ---
 
