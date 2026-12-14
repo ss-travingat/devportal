@@ -3,7 +3,7 @@ title: Admin Platform — Operations Dashboard
 description: What the Travingat team does in admin.travingat.com — profile review, Get Featured approvals, the profile editor and sample profiles, waitlist and users, and the recycle bin — and what each action changes.
 category: Architecture
 author: Travingat Engineering
-updatedAt: 2026-12-12
+updatedAt: 2026-12-14
 ---
 
 # Admin Platform — Operations Dashboard
@@ -65,6 +65,17 @@ flowchart TD
 
 Sample profiles never appear in the review queue.
 
+- **Approve** works only on a profile waiting for review. The profile is locked while it is approved, so two clicks
+  publish once and send one email; approving a profile that is already live changes nothing. Publishing, the
+  Explorer Card sync and the waitlist status happen together: if one fails, none of it is saved.
+- **Request Changes** works on a profile waiting for review, and again on one already sent back (**Edit Feedback**
+  sends the new reason). It is refused for live profiles and drafts.
+- **Emails go out after the decision is saved**, from the `celery-email` worker, with up to 5 retries over about 15
+  minutes. Each card shows the last email's state (*sending*, *sent* or *failed*) and a **Resend email** button for
+  live and sent-back profiles. A failed email never undoes the decision.
+- The profile page refresh on app.travingat.com is queued the same way, with 3 retries; pages also refresh on their
+  own within an hour.
+
 ---
 
 ## 3. Featured Requests
@@ -97,6 +108,9 @@ The editor is the same multi-step builder creators use, with extra controls for 
 ## 5. Users and waitlist
 
 - **Users:** every registered account, with its Explorer Card and Featured Profile. Deleting a user here is a soft delete; it hides the user, their profile and their waitlist entry, and all can be restored.
+- **Disable account** (in a user's details, under *Account*): signs the person out on every device at once and stops
+  them signing in, with a reason kept for the team. Their profile and card stay as they are. **Enable account** undoes
+  it. Sample accounts can't be disabled.
 - **Waitlist:** see [Waitlist](/tech-docs/Waitlist). You can resend the confirmation email or remove an entry.
 
 ---
@@ -107,7 +121,7 @@ Users, profiles and waitlist entries removed in admin go to the recycle bin. Eac
 
 Deleting a profile takes its owner's Get Featured status off **published**: it follows any edit they still have in progress, otherwise it goes back to **draft** (approved, nothing built). Restoring the profile sets the status back from the profile.
 
-A nightly job (`core.celery.purge_recycle_bin_task`, runs at 02:00 UTC) permanently deletes any record whose `deleted_at` is older than 30 days, matching what the admin's countdown promises. Placeholder (sample) accounts are skipped.
+A nightly job (`core.celery.purge_recycle_bin_task`, runs at 02:00 UTC on the maintenance worker) permanently deletes any record whose `deleted_at` is older than 30 days, matching what the admin's countdown promises. Placeholder (sample) accounts are skipped. Each item is deleted on its own: one that fails is logged and skipped, the rest still go, and the job then reports the failure. Purging a profile whose owner is still active leaves the owner's waitlist entry. Until 14 Dec 2026 this job never ran (it was sent to a queue no worker read).
 
 **Permanent delete:**
 - **User:** deletes their waitlist entry, their Featured Profile with all its photo rows, their Explorer Card, then the user.

@@ -3,7 +3,7 @@ title: Runbook — Troubleshooting, Restore & Server Migration
 description: Step-by-step procedures for when something is down, for restoring the database from a backup, and for moving one service or the whole stack to another server.
 category: Operations
 author: Travingat Engineering
-updatedAt: 2026-12-12
+updatedAt: 2026-12-14
 ---
 
 # Runbook — Troubleshooting, Restore & Server Migration
@@ -212,7 +212,12 @@ docker logs --since 10m travingat-backend 2>&1 | grep -i revalidation
 | `403` | Cloudflare blocked the request |
 | `401` | `REVALIDATION_SECRET` differs between the backend and landing env files |
 
-Pages also refresh on their own within an hour.
+Pages also refresh on their own within an hour. The refresh is a Celery task (`revalidate_landing_task`, on the
+maintenance worker, 3 retries): `docker logs --since 30m travingat-celery-maintenance 2>&1 | grep -i revalidation`.
+
+**A review email shows "failed" in admin:** press **Resend email** on the profile's card. To see why it failed:
+`docker logs --since 1h travingat-celery-email 2>&1 | grep -i "review email"`. Retries already ran for about 15
+minutes, so a repeat failure usually means SMTP itself is down (check other emails, e.g. sign-in codes).
 
 ### 1.10 Can't sign in to admin or devportal
 
