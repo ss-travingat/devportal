@@ -182,9 +182,10 @@ Limits count IPv6 visitors per /64 network (one home or phone gets a whole /64),
 can't be reached, the two code-verify limits refuse with **503** and `Retry-After: 30` ("Sign-in is briefly
 unavailable") rather than letting guesses through; every other limit lets the request through.
 
-User sign-in codes are 4 digits today. `request-otp` answers `code_length`, and every sign-in form (both landing
-forms and the Framer component) shows that many boxes, so switching to 6 digits is the backend setting
-`USER_OTP_DIGITS=6`. Verify accepts 4 or 6 digits either way.
+User sign-in codes are 6 characters of capital letters and digits, without the look-alikes 0/O and 1/I/L (since
+2026-12-14; 4-digit codes are no longer accepted). Typed codes are matched in any case, ignoring spaces and dashes.
+`request-otp` answers `code_length`, and every sign-in form (both landing forms and the Framer component) shows
+that many boxes. Admin codes are separate: still 6 digits.
 
 **Email budget:** all mail goes through one Gmail account, which refuses mail past its daily limit (sign-in codes
 included). The backend counts every email per UTC day (`core/mail_budget.py`): a WARNING at 70% of
