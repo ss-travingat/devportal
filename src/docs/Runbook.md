@@ -258,6 +258,12 @@ Every API endpoint has a limit (table in [Tech Stack](/tech-docs/Techstack)). Co
 
 After a deploy that changes limits, watch `/api/auth/me` for a day: every page load calls it, so a wrong limit shows there first.
 
+### 1.12a Someone is signed out sooner than expected, or a form says "couldn't check that this is a real browser"
+
+- **Signed out:** sessions last 14 days from the last visit. A session also ends when the person signs out, an admin disables the account, or it goes unused for 14 days. Check it still exists: `docker exec -i travingat-db psql -U travingat_user -d travingat_prod -c "select started_at, last_seen_at from users_usersession s join users_user u on u.id = s.user_id where u.email = '<email>';"`. No row means sign in again.
+- **Turnstile refused a sign-up or code request (400 `turnstile_failed`):** only possible with `TURNSTILE_ENFORCE=true`. See the outcomes: `docker logs --since 1h travingat-backend 2>&1 | grep 'turnstile outcome' | awk '{print $NF, $(NF-2)}' | sort | uniq -c`. Many `missing` means a form isn't sending tokens (often the Framer component: its `TURNSTILE_SITE_KEY` is empty). Remove `TURNSTILE_ENFORCE` from `.env.prod` and redeploy to stop refusing at once; the check keeps logging.
+- **A page looks broken after a header change:** the CSP is report-only, so it can't block anything yet. Its reports: `docker logs --since 1d travingat-backend 2>&1 | grep csp_violation`. Each line names the directive and the blocked origin.
+
 ### 1.13 Profile photos show blank (the file is gone)
 
 Check the stored address: `curl -sI <url>` answering 404 means the file is missing from R2. If the address ends in `.jpg`/`.png`/`.webp`, processing replaced it with an `.avif` of the same name: `docker exec travingat-backend python manage.py repair_replaced_originals` lists rows that can point at their `.avif`; add `--apply` to fix them. Rows where both files are gone can't be repaired (photo storage has no backup): the person has to upload those photos again.

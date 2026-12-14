@@ -133,6 +133,7 @@ Browsers upload straight to R2 with presigned URLs, so files never pass through 
 | `devportal.cleanup_expired_images` | every 5 minutes | Purges legacy sandbox uploads past their expiry |
 | `scan_orphans_task` | nightly, 05:00 | Scans R2 for unreferenced files and caches the result for the Orphans tab (report only, deletes nothing) |
 | `purge_recycle_bin_task` | nightly, 02:00 | Permanently deletes users, profiles and waitlist entries in the recycle bin for more than 30 days |
+| `purge_stale_sessions_task` | nightly, 02:30 | Deletes creator sign-in sessions unused for 14 days (they no longer sign anyone in anyway) |
 
 ---
 
@@ -144,7 +145,8 @@ Browsers upload straight to R2 with presigned URLs, so files never pass through 
 - Cloudflare blocks requests that use default scripting User-Agents (for example `Python-urllib`). Server-to-server calls must send their own User-Agent. The backend's landing revalidation call does.
 
 **Cookies and sessions**
-- Creator login: one-time email code, then JWT `access_token` / `refresh_token` cookies (`HttpOnly`, `SameSite=Lax`).
+- Creator login: one-time email code, then JWT `access_token` (24 hours) and `refresh_token` (14 days) cookies (`HttpOnly`, `SameSite=Lax`), both tied to one server-side session per device. Each refresh starts a new 14 days, so someone who visits at least every two weeks stays signed in. When the access cookie has lapsed, the next API call signs in from the refresh cookie and gets new cookies (backend `users/authentication.py`); a page render does the same through landing's proxy (`src/lib/session-refresh.ts`). Signing out, disabling the account or 14 days unused ends the session and refreshing with it.
+- The waitlist sign-up and the code request carry a Cloudflare Turnstile token when `NEXT_PUBLIC_TURNSTILE_SITE_KEY` is set (most people see nothing; the checkbox only appears when Cloudflare asks). The API checks it when `TURNSTILE_SECRET` is set and only refuses with `TURNSTILE_ENFORCE=true`.
 - Which account a link continues as is one rule across the product (landing `src/lib/auth-session.ts`):
 
   | Scenario | Behaviour |
@@ -161,7 +163,11 @@ Browsers upload straight to R2 with presigned URLs, so files never pass through 
 - Admin and devportal login: a 6-digit code emailed to an active admin account (backend `admins` app; no passwords), then an `admin_session` cookie (`HttpOnly`, `SameSite=Lax`, 7 days; Cloudflare Access in front of admin and devportal asks for its own PIN every 24 hours). The cookie holds a random token matched against a server-side session, so signing out or disabling the account ends it at once. Super admins are only created with `manage.py create_superadmin`.
 - Django's own session and CSRF cookies: `SameSite=Strict`, `Secure` in production.
 
-**CORS:** the production origins (`travingat.com`, `www`, `app`, `admin`), the dev hosts, localhost, and any `https://*.travingat.com` subdomain.
+**CORS:** the production origins only (`travingat.com`, `www`, `app`, `admin`, `devportal`); localhost only when `DEBUG` is on, and any other origin through `CORS_EXTRA_ORIGINS`.
+
+**Headers:** the API, landing and admin send HSTS (1 day for now, a year once settled), `nosniff` and a referrer policy; the API and admin refuse to be shown in a frame. Landing and admin also send a Content-Security-Policy in report-only mode: browsers block nothing but report what they would have blocked to `POST /api/csp-report`, logged as `csp_violation` (see the Runbook).
+
+**CI checks:** besides the tests, every repo's workflow runs a `security` job: known-vulnerable packages (`pip-audit`, `bun audit`) and committed secrets over the whole git history (`gitleaks`). It reports without holding the deploy for now.
 
 **Rate limits (per DRF throttle)**
 
