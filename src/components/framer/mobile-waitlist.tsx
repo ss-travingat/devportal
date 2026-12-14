@@ -9,6 +9,75 @@ type WaitlistBarProps = {
   onSuccess?: () => void;
 };
 
+// Cloudflare Turnstile site key (public), the same as the app's
+// NEXT_PUBLIC_TURNSTILE_SITE_KEY. Empty: no check, sign-ups go as before.
+const TURNSTILE_SITE_KEY = "";
+
+// Copy of the app's src/lib/turnstile.ts (Framer can't import it): a one-time
+// token for the sign-up. The widget only shows when Cloudflare wants a tick;
+// on any problem the sign-up goes without a token and the API decides.
+type TurnstileApi = { render: (el: HTMLElement, options: Record<string, unknown>) => string; remove: (id: string) => void };
+let turnstileScript: Promise<TurnstileApi | null> | null = null;
+const loadTurnstile = (): Promise<TurnstileApi | null> => {
+  const w = window as unknown as { turnstile?: TurnstileApi };
+  if (w.turnstile) return Promise.resolve(w.turnstile);
+  if (!turnstileScript) {
+    turnstileScript = new Promise((resolve) => {
+      const script = document.createElement("script");
+      script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+      script.async = true;
+      script.onload = () => resolve(w.turnstile ?? null);
+      script.onerror = () => {
+        turnstileScript = null;
+        resolve(null);
+      };
+      document.head.appendChild(script);
+    });
+  }
+  return turnstileScript;
+};
+
+const getTurnstileToken = async (action: string): Promise<string | undefined> => {
+  if (!TURNSTILE_SITE_KEY || typeof window === "undefined") return undefined;
+  const api = await loadTurnstile();
+  if (!api) return undefined;
+  const container = document.createElement("div");
+  container.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2147483647;";
+  document.body.appendChild(container);
+  return new Promise((resolve) => {
+    let widgetId: string | null = null;
+    let settled = false;
+    const finish = (token: string | undefined) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (widgetId !== null) {
+        try {
+          api.remove(widgetId);
+        } catch {
+          /* already gone */
+        }
+      }
+      container.remove();
+      resolve(token);
+    };
+    const timer = setTimeout(() => finish(undefined), 60_000);
+    try {
+      widgetId = api.render(container, {
+        sitekey: TURNSTILE_SITE_KEY,
+        action,
+        appearance: "interaction-only",
+        callback: (token: string) => finish(token),
+        "error-callback": () => finish(undefined),
+        "expired-callback": () => finish(undefined),
+        "timeout-callback": () => finish(undefined),
+      });
+    } catch {
+      finish(undefined);
+    }
+  });
+};
+
 function useWaitlistForm(apiUrl: string) {
   const [email, setEmail] = React.useState("");
   const [status, setStatus] = React.useState<"idle" | "loading" | "success" | "error" | "duplicate">("idle");
@@ -28,13 +97,14 @@ function useWaitlistForm(apiUrl: string) {
     setMessage("");
 
     try {
+      const turnstile_token = await getTurnstileToken("waitlist");
       const res = await fetch(apiUrl, {
         method: "POST",
         mode: "cors",
         credentials: "omit",
         cache: "no-store",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: trimmed }),
+        body: JSON.stringify({ email: trimmed, turnstile_token }),
       });
 
       const responseText = await res.text();

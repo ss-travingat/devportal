@@ -22,12 +22,6 @@ export const FRAMER_COMPONENTS: FramerComponentMeta[] = [
     file: 'Waitlist.tsx',
   },
   {
-    slug: 'waitlist-bar-framer',
-    title: 'Waitlist Bar (Framer)',
-    description: 'Email capture bar variant for the Framer marketing site.',
-    file: 'WaitlistBarFramer.tsx',
-  },
-  {
     slug: 'desktop-waitlist',
     title: 'Desktop Waitlist',
     description: 'Desktop layout variant of the waitlist email capture bar.',
