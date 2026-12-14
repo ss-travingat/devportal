@@ -192,6 +192,10 @@ included). The backend counts every email per UTC day (`core/mail_budget.py`): a
 `EMAIL_DAILY_BUDGET` (default 500), and from 90% the waitlist confirmation and "Explorer Card is ready" emails are
 skipped so what is left goes to sign-in codes.
 
+**Alerts:** these thresholds are also sent to Sentry as warnings, one Sentry issue each, so Sentry emails on the
+first one: the email budget at 70% and at 90%, 300 sign-in codes in an hour, and an email locked out after 20
+wrong codes. They carry counts only, never the email address.
+
 **Observability**
 - JSON logs carry a request ID (`X-Request-ID`) from `RequestIDMiddleware`.
 - Prometheus metrics are at `/metrics` (token-protected), and the health check is at `/api/health`.
