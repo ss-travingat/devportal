@@ -169,14 +169,33 @@ Browsers upload straight to R2 with presigned URLs, so files never pass through 
 | :--- | :--- |
 | Admin sign-in code request | 20 / hour per IP, 10 / hour per email |
 | Admin sign-in code verify | 30 / hour per IP, 20 / hour per email (and 5 wrong tries per code) |
-| OTP request | 20 / hour per IP, 5 / hour per email (a WARNING is logged at 300 codes an hour site-wide) |
-| OTP verify | 20 / hour per IP and per email, 5 wrong tries per code, and 20 wrong codes a day per email and network (then locked for an hour) |
+| OTP request | 30 / hour per IP, 5 / hour per email (a warning goes to Sentry at 300 codes an hour site-wide) |
+| OTP verify | 60 / hour per IP, 20 / hour per email, 5 wrong tries per code, and 20 wrong codes a day per email and network (then locked for an hour) |
+| Get Featured status check | 60 / hour per IP |
+| Waitlist sign-up | 40 / hour per IP |
+| Email links (`verify-magic-link`, `magic-link-info`, `waitlist/confirm`, `waitlist/confirm-info`) | 30 / minute per IP |
+| Username check (`check-handle`) | 120 / minute per IP |
+| Profile list | 60 / minute per IP |
+| Public profile read | 120 / minute per IP (landing's own cached fetches are not counted) |
+| Profile save (`PUT`/`PATCH`) | 60 / minute per user |
+| Profile create | 10 / hour per user |
+| Get Featured application | 5 / hour per user |
+| `attach-dimensions`, `heal-image` | 60 / minute per IP |
 | Explorer Card create | 10 / hour (5 / hour per email) |
 | Explorer Card read | 60 / minute |
 | Explorer Card update | 30 / minute |
-| Upload presign | 1,000 / hour per signed-in user (per IP for admin sessions) |
-| Media Engine optimize | 1,000 / hour per signed-in user |
+| Upload presign | 2,500 / hour per user; 60 / day for a user not yet approved for Get Featured; 5,000 / hour per admin account |
+| Media Engine optimize | 1,000 / hour per user; 5,000 / hour per admin account |
+| Everything else (backstop) | 300 / minute per IP signed out, 600 / minute per user or admin; never counts health checks, `/metrics`, devportal's server token, or our own containers' calls |
 | Waitlist confirmation email | 1 per 2 minutes and 3 a day per address (the sign-up still succeeds) |
+
+The landing server forwards each visitor's address to the backend, so a per-IP limit counts the visitor, never the
+landing container (calls from our own containers without a visitor behind them are not counted).
+
+**Upload and content limits** (for users; the admin app is not limited): photos only (video types are refused), at most 25 MB each (5 MB for a thumbnail),
+checked when the upload URL is issued and again on the stored file before it is processed (an oversized file is
+deleted). A profile can have at most 50 collections, 200 countries, 30 photos a group and 2,000 photos in all; a
+save over that is refused with a message, not trimmed. Admins are not capped.
 
 Limits count IPv6 visitors per /64 network (one home or phone gets a whole /64), and IPv4 per address. If Redis
 can't be reached, the two code-verify limits refuse with **503** and `Retry-After: 30` ("Sign-in is briefly
