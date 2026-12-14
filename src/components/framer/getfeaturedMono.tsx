@@ -568,6 +568,16 @@ const postJson = (path: string, body: any) =>
 
 // Mirrors src/lib/errors.ts: network failures and 5xx are "major" (full-page
 // screen with Try again); everything else is "minor" (toast, in place).
+// Characters in the sign-in code: the backend's request-otp `code_length` (6),
+// else 4 (an older backend that doesn't say). Same as src/lib/otp-length.ts.
+const codeLengthFrom = (body: { code_length?: unknown } | null | undefined): number => {
+    const n = Number(body?.code_length)
+    return n === 4 || n === 6 ? n : 4
+}
+
+// A typed or pasted code as the backend stores it: letters and digits, upper case.
+const codeChars = (value: string): string => value.replace(/[^A-Za-z0-9]/g, "").toUpperCase()
+
 const postJsonResult = async (path: string, body: any) => {
     let res
     try {
@@ -715,7 +725,7 @@ function OtpStep({
                             </button>
                         </div>
                     </div>
-                    <div className="tf-otpRow">
+                    <div className={otp.length > 4 ? "tf-otpRow tf-otpRow--six" : "tf-otpRow"}>
                         {otp.map((digit, index) => (
                             <input
                                 key={index}
@@ -725,8 +735,11 @@ function OtpStep({
                                     inputRefs.current[index] = el
                                 }}
                                 type="text"
-                                inputMode="numeric"
-                                pattern="[0-9]*"
+                                inputMode="text"
+                                autoComplete="one-time-code"
+                                autoCapitalize="characters"
+                                autoCorrect="off"
+                                spellCheck={false}
                                 maxLength={2}
                                 value={digit}
                                 onChange={(e) => onOtpChange(index, e.target.value)}
@@ -1323,7 +1336,9 @@ const GetFeaturedFlow = ({ notifyError, reportFailure }) => {
     const [statusVariant, setStatusVariant] = useState<StatusVariant | null>(null)
     const [profileHandle, setProfileHandle] = useState<string | undefined>(undefined)
     const [step, setStep] = useState<"email" | "otp" | "application" | "status">("email")
-    const [otp, setOtp] = useState(["", "", "", ""])
+    // One box per code character: 4 until request-otp says otherwise (code_length, 6).
+    const [otpLength, setOtpLength] = useState(4)
+    const [otp, setOtp] = useState<string[]>(Array(4).fill(""))
     const [selectedCountry, setSelectedCountry] = useState<string | null>(null)
     const [isDropdownOpen, setIsDropdownOpen] = useState(false)
     const [countrySearchQuery, setCountrySearchQuery] = useState("")
@@ -1507,6 +1522,9 @@ const GetFeaturedFlow = ({ notifyError, reportFailure }) => {
             return
         }
 
+        const codeLength = codeLengthFrom(result.data)
+        setOtpLength(codeLength)
+        setOtp(Array(codeLength).fill(""))
         startResendCooldown(60)
         setStep("otp")
     }
@@ -1523,6 +1541,11 @@ const GetFeaturedFlow = ({ notifyError, reportFailure }) => {
             if (isMajorFailure(result.failure)) reportFailure(result.failure, handleResendCode)
             else setError(result.failure.message)
             return
+        }
+        const codeLength = codeLengthFrom(result.data)
+        if (codeLength !== otpLength) {
+            setOtpLength(codeLength)
+            setOtp(Array(codeLength).fill(""))
         }
         startResendCooldown(60)
     }
@@ -1577,18 +1600,18 @@ const GetFeaturedFlow = ({ notifyError, reportFailure }) => {
 
     const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
         e.preventDefault()
-        const pastedData = e.clipboardData.getData("text").replace(/\D/g, "").slice(0, 4)
+        const pastedData = codeChars(e.clipboardData.getData("text")).slice(0, otp.length)
         if (pastedData) {
             const newOtp = [...otp]
             for (let i = 0; i < pastedData.length; i++) newOtp[i] = pastedData[i]
             setOtp(newOtp)
-            inputRefs.current[Math.min(pastedData.length, 3)]?.focus()
+            inputRefs.current[Math.min(pastedData.length, otp.length - 1)]?.focus()
         }
     }
 
     const handleOtpChange = (index: number, value: string) => {
         setError(null)
-        const digits = value.replace(/\D/g, "")
+        const digits = codeChars(value)
         if (!digits && value) return
         const newOtp = [...otp]
         const lastChar = digits.slice(-1)
@@ -1616,7 +1639,7 @@ const GetFeaturedFlow = ({ notifyError, reportFailure }) => {
         setResendCooldown(0)
         setStep("email")
         setEmail("")
-        setOtp(["", "", "", ""])
+        setOtp(Array(otpLength).fill(""))
         setFirstName("")
         setLastName("")
         setVisitedCount("")
@@ -1727,7 +1750,7 @@ const GetFeaturedFlow = ({ notifyError, reportFailure }) => {
                     resendCooldown={resendCooldown}
                     onNotYou={() => {
                         setStep("email")
-                        setOtp(["", "", "", ""])
+                        setOtp(Array(otpLength).fill(""))
                         setError(null)
                     }}
                 />
@@ -2022,6 +2045,8 @@ const CSS = `
   transition: border-color 0.15s;
 }
 .tf-otpInput:focus { border-color: #fff; }
+.tf-otpRow--six { gap: 8px; }
+.tf-otpRow--six .tf-otpInput { width: 46px; }
 .tf-otpError {
   margin-top: -12px;
   text-align: center;
