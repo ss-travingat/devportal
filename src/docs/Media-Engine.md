@@ -236,7 +236,7 @@ sequenceDiagram
 | :--- | :--- | :--- |
 | Raw media cleanup | hourly | Removes processed raw uploads, and HEIC originals left under `sources/`, older than 24 hours |
 | Unoptimised media scan | every 2 hours | Queues any profile, collection or card photo that isn't AVIF yet |
-| Missing thumbnail scan | nightly, 04:00 | Queues 720px thumbnails for optimised images that lack one |
+| Missing thumbnail scan | nightly, 04:00 | Queues 720px thumbnails for optimised images that lack one. Pages don't wait for it: when a photo's thumbnail is missing, the page shows the full photo and calls `POST /api/request-thumbnail`, which queues that one thumbnail at once (photos in use only, at most once an hour per photo) |
 | Storage reconciliation | nightly, 03:00 | Compares per-user storage counters with R2 (dry run) |
 | Sandbox cleanup | every 5 minutes | Purges legacy Media Portal uploads that still have an expiry; current sandbox uploads are kept permanently |
 | Orphan scan | nightly, 05:00 | Refreshes the cached R2 orphan list (report only) |
