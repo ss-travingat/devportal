@@ -180,13 +180,18 @@ Browsers upload straight to R2 with presigned URLs, so files never pass through 
 | Profile save (`POST`, `PUT`, `PATCH`; the Get Featured builder autosaves with `POST`) | 60 / minute per user |
 | Get Featured application | 5 / hour per user |
 | `attach-dimensions`, `heal-image` | 60 / minute per IP |
-| Explorer Card create | 10 / hour (5 / hour per email) |
-| Explorer Card read | 60 / minute |
-| Explorer Card update | 30 / minute |
+| Link check (`check-link`, the Get Featured form and admin's featured requests; moved from the Next apps to Django on 2026-12-14) | 20 / minute per user or admin |
+| Explorer Card create | 300 / hour per IP, 60 / hour per email |
+| Explorer Card read | 60 / minute per IP |
+| Explorer Card update | 30 / minute per user |
 | Upload presign | 2,500 / hour per user; 60 / day for a user not yet approved for Get Featured; 5,000 / hour per admin account |
 | Media Engine optimize | 1,000 / hour per user; 5,000 / hour per admin account |
 | Everything else (backstop) | 300 / minute per IP signed out, 600 / minute per user or admin; never counts health checks, `/metrics`, devportal's server token, or our own containers' calls |
 | Waitlist confirmation email | 1 per 2 minutes and 3 a day per address (the sign-up still succeeds) |
+
+The place search and location detection (`/api/locations/search`, `/api/locations/detect`) run in the landing and admin apps, not Django: 30 and 10 lookups a minute per visitor (in memory, per copy of the app), queries over 100 characters ignored, and answers from Photon and Nominatim cached for a day (by lower-cased query, and by coordinates rounded to about 1 km); a 429 from Photon is never retried.
+
+A 429 says what happened in plain words: "Too many requests in a short time" for a read, "You've made multiple updates recently" for a change, with how long to wait ("less than a minute" under 60 seconds) and a `Retry-After` header.
 
 The landing server forwards each visitor's address to the backend, so a per-IP limit counts the visitor, never the
 landing container (calls from our own containers without a visitor behind them are not counted).

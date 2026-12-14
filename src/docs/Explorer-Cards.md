@@ -84,7 +84,7 @@ There is one list of visited countries per person. Submitting the card form:
 
 ## 3. Sharing and download
 
-- **Short link:** `app.travingat.com/ec/<id>-<a|b|c>`, where `a` = Classic, `b` = Minimal and `c` = Adventure. It opens a public, read-only view; no login is needed to look.
+- **Short link:** `app.travingat.com/ec/<id>-<a|b|c>`, where `a` = Classic, `b` = Minimal and `c` = Adventure. It opens a public, read-only view; no login is needed to look. A card that doesn't exist shows the 404 page; when the backend is busy or failing (429, 5xx, unreachable) the link shows the error screen with Try again instead, so a visitor is never told a real card is missing.
 - **Download:** a high-resolution image rendered in the browser, identical on every device. "Download all" bundles the three styles into one ZIP file.
 - **Share:** the native share sheet on mobile, copy-link on desktop.
 
