@@ -256,6 +256,10 @@ Every API endpoint has a limit (table in [Tech Stack](/tech-docs/Techstack)). Co
 | "too_much_content" on a profile save | Over 50 collections, 200 countries, 30 photos a group or 2,000 photos in all |
 | A new user can't upload more than a few photos | Users not yet approved for Get Featured get 60 upload URLs a day (`upload_presign_unapproved`) |
 
+### 1.13 Profile photos show blank (the file is gone)
+
+Check the stored address: `curl -sI <url>` answering 404 means the file is missing from R2. If the address ends in `.jpg`/`.png`/`.webp`, processing replaced it with an `.avif` of the same name: `docker exec travingat-backend python manage.py repair_replaced_originals` lists rows that can point at their `.avif`; add `--apply` to fix them. Rows where both files are gone can't be repaired (photo storage has no backup): the person has to upload those photos again.
+
 After a deploy that changes limits, watch `/api/auth/me` for a day: every page load calls it, so a wrong limit shows there first.
 
 ---
