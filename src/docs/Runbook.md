@@ -253,7 +253,7 @@ Every API endpoint has a limit (table in [Tech Stack](/tech-docs/Techstack)). Co
 | Many 429s on one endpoint from many people | The limit is too tight for real use: raise its rate in `DEFAULT_THROTTLE_RATES` (`core/settings.py`) and deploy |
 | Everyone behind one landing page is limited together | Landing is not forwarding the visitor's address, so all its calls count as one: check the landing server's calls send `CF-Connecting-IP` (`src/lib/visitor-headers.ts`) |
 | A photo upload refused with 413 | The file is over 25 MB; the person must make it smaller |
-| "too_much_content" on a profile save | Over 50 collections, 200 countries, 30 photos a group or 2,000 photos in all |
+| "too_much_content" on a profile save | Over 50 collections, 200 countries or 2,000 photos in all (more than 30 in one country or collection is trimmed, not refused) |
 | A new user can't upload more than a few photos | Users not yet approved for Get Featured get 60 upload URLs a day (`upload_presign_unapproved`) |
 
 After a deploy that changes limits, watch `/api/auth/me` for a day: every page load calls it, so a wrong limit shows there first.
