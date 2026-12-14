@@ -170,7 +170,7 @@ sequenceDiagram
   - It applies the photo's rotation and converts it to sRGB. That covers an embedded ICC profile (iPhone, Samsung) and an nclx Display P3 tag, which libvips would otherwise ignore.
   - It drops the photo's EXIF, XMP and IPTC data, which often includes GPS coordinates, before encoding.
   - This only applies to HEIC sources. Other uploads still go through unchanged.
-- **Storage:** originals sit under `sources/<prefix>/<uuid>.heic` and are deleted once their AVIF is made. The hourly raw-media cleanup also deletes any older than 24 hours, which are photos picked and then cancelled. If the original is already gone when processing runs, the preview is processed instead.
+- **Storage:** originals sit under `sources/<prefix>/<uuid>.heic` and are deleted once their AVIF is made. The hourly raw-media cleanup also deletes any older than 24 hours, which are photos picked and then cancelled, but never one a photo still waits on (its processing hasn't finished). If the original is already gone when processing runs, the preview is processed instead (logged as a warning, which says when its crop was lost).
 - **Limits:** a HEIC is held to the same 20 MB as other photos.
 - **Where the code lives:**
   - Browser: `landing/src/lib/heic.ts` and `heic-preview.ts`, with identical copies in `travingat-admin/src/lib/`.

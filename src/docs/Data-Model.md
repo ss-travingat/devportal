@@ -3,7 +3,7 @@ title: Data Model — Users, Profiles & Explorer Cards
 description: The PostgreSQL schema behind every person on Travingat — which table owns which field, how profiles and Explorer Cards share one user record, the photo and country rules, and what is safe to delete.
 category: Architecture
 author: Travingat Engineering
-updatedAt: 2026-11-26
+updatedAt: 2026-12-14
 ---
 
 # Data Model — Users, Profiles & Explorer Cards
@@ -226,6 +226,8 @@ The API responses (`/api/profiles/...`, `/api/explorercard/...`) still use the s
 
 ### Every profile and card has a user
 
+Emails are unique whatever their case on both `users_user` and `waitlist_waitlistentry` (unique indexes on `UPPER(email)`, since 2026-12-14; they also serve the case-insensitive lookups). The app stores emails in lower case.
+
 `user_id` is required on both tables. Profiles made in the admin editor for sample creators get a placeholder account, `sample+<handle>@travingat.internal`. Nobody can log in to it (it has an unusable password and no OTP). Placeholder accounts are hidden from the admin Users list and can't be deleted there. Each one owns a sample profile and all its photos. Placeholder emails are returned as an empty `email` in the API.
 
 ### Cover and profile photo: card vs profile
@@ -324,6 +326,6 @@ The consolidation shipped in stages on 9 Nov 2026. Each stage was rehearsed on a
 ## 7. Known gaps
 
 - **Counters** (`profiles_featuredprofile.countries`, `media`, `collections`) are kept up to date by application code, not by the database.
-- **`interests` and `languages`** are JSON lists, while `users_user` uses Postgres arrays for its lists.
+- **`interests` and `languages`** are JSON lists, while `users_user` uses Postgres arrays for its lists. The API checks their shape and size (and `socials`), not the database (`profiles/field_validation.py`).
 - **`waitlist_waitlistentry`** has `deleted_at` but no manager that hides deleted rows, and uses an integer primary key where everything else uses UUIDs.
-- **Image URLs** on the profile tables are not foreign keys to `media_engine_mediaasset`; see section 4 above.
+- **Image URLs** on the profile tables are not foreign keys to `media_engine_mediaasset`; see section 4 above. Their `width`/`height` come from the processed photo: at save time if it is already processed, otherwise from the processing task when it finishes (matched on the URL's key). Migration `profiles/0041` filled the 401 rows that had none.
