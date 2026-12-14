@@ -177,8 +177,7 @@ Browsers upload straight to R2 with presigned URLs, so files never pass through 
 | Username check (`check-handle`) | 120 / minute per IP |
 | Profile list | 60 / minute per IP |
 | Public profile read | 120 / minute per IP (landing's own cached fetches are not counted) |
-| Profile save (`PUT`/`PATCH`) | 60 / minute per user |
-| Profile create | 10 / hour per user |
+| Profile save (`POST`, `PUT`, `PATCH`; the Get Featured builder autosaves with `POST`) | 60 / minute per user |
 | Get Featured application | 5 / hour per user |
 | `attach-dimensions`, `heal-image` | 60 / minute per IP |
 | Explorer Card create | 10 / hour (5 / hour per email) |
@@ -194,8 +193,9 @@ landing container (calls from our own containers without a visitor behind them a
 
 **Upload and content limits** (for users; the admin app is not limited): photos only (video types are refused), at most 25 MB each (5 MB for a thumbnail),
 checked when the upload URL is issued and again on the stored file before it is processed (an oversized file is
-deleted). A profile can have at most 50 collections, 200 countries, 30 photos a group and 2,000 photos in all; a
-save over that is refused with a message, not trimmed. Admins are not capped.
+deleted). A profile can have at most 50 collections, 200 countries and 2,000 photos in all; a save over that is
+refused with a message. More than 30 photos in one country or collection are trimmed to 30 when saved (the
+builder allows 30; profiles from before 2026-11-06 hold more). Admins are not capped.
 
 Limits count IPv6 visitors per /64 network (one home or phone gets a whole /64), and IPv4 per address. If Redis
 can't be reached, the two code-verify limits refuse with **503** and `Retry-After: 30` ("Sign-in is briefly
