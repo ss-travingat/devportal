@@ -581,6 +581,26 @@ const codeLengthFrom = (body: { code_length?: unknown } | null | undefined): num
 // A typed or pasted code as the backend stores it: letters and digits, upper case.
 const codeChars = (value: string): string => value.replace(/[^A-Za-z0-9]/g, "").toUpperCase()
 
+// Copy of applyOtpInput in src/lib/otp-length.ts (Framer can't import it):
+// one typed character, or a whole autofilled code spread over every box.
+const applyOtpInput = (otp: string[], index: number, value: string): { otp: string[]; focus: number } => {
+    const chars = codeChars(value)
+    const n = otp.length
+    const next = [...otp]
+    if (chars.length >= n) {
+        const code = chars.slice(-n)
+        for (let i = 0; i < n; i++) next[i] = code[i]
+        return { otp: next, focus: n - 1 }
+    }
+    if (chars.length > 2) {
+        for (let i = 0; i < chars.length && index + i < n; i++) next[index + i] = chars[i]
+        return { otp: next, focus: Math.min(index + chars.length, n - 1) }
+    }
+    const last = chars.slice(-1)
+    next[index] = last
+    return { otp: next, focus: last && index < n - 1 ? index + 1 : index }
+}
+
 // Copy of the app's src/lib/turnstile.ts (Framer can't import it): a one-time
 // token for the code request. The widget only shows when Cloudflare wants a
 // tick; on any problem the request goes without a token and the API decides.
@@ -830,7 +850,7 @@ function OtpStep({
                                 autoCapitalize="characters"
                                 autoCorrect="off"
                                 spellCheck={false}
-                                maxLength={2}
+                                maxLength={otp.length + 1}
                                 value={digit}
                                 onChange={(e) => onOtpChange(index, e.target.value)}
                                 onKeyDown={(e) => onKeyDown(index, e)}
@@ -1709,13 +1729,10 @@ const GetFeaturedFlow = ({ notifyError, reportFailure }) => {
 
     const handleOtpChange = (index: number, value: string) => {
         setError(null)
-        const digits = codeChars(value)
-        if (!digits && value) return
-        const newOtp = [...otp]
-        const lastChar = digits.slice(-1)
-        newOtp[index] = lastChar
+        if (!codeChars(value) && value) return
+        const { otp: newOtp, focus } = applyOtpInput(otp, index, value)
         setOtp(newOtp)
-        if (lastChar && index < otp.length - 1) inputRefs.current[index + 1]?.focus()
+        if (focus !== index) inputRefs.current[focus]?.focus()
     }
 
     const handleKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
