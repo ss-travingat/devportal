@@ -605,13 +605,24 @@ const loadTurnstile = (): Promise<TurnstileApi | null> => {
     return turnstileScript
 }
 
-const getTurnstileToken = async (action: string): Promise<string | undefined> => {
+const getTurnstileToken = async (action: string, slot?: HTMLElement | null): Promise<string | undefined> => {
     if (!TURNSTILE_SITE_KEY || typeof window === "undefined") return undefined
     const api = await loadTurnstile()
     if (!api) return undefined
+    // Inside the step's slot (above the button) when there is one; it opens
+    // only while Cloudflare shows the checkbox. Otherwise at the bottom of the screen.
+    const inForm = !!slot && slot.isConnected
     const container = document.createElement("div")
-    container.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2147483647;"
-    document.body.appendChild(container)
+    if (inForm) {
+        container.style.cssText = "display:flex;justify-content:center;width:100%;"
+        slot.appendChild(container)
+    } else {
+        container.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2147483647;"
+        document.body.appendChild(container)
+    }
+    const showSlot = (visible: boolean) => {
+        if (inForm) slot.style.marginBottom = visible ? "16px" : "0"
+    }
     return new Promise((resolve) => {
         let widgetId: string | null = null
         let settled = false
@@ -627,6 +638,7 @@ const getTurnstileToken = async (action: string): Promise<string | undefined> =>
                 }
             }
             container.remove()
+            showSlot(false)
             resolve(token)
         }
         const timer = setTimeout(() => finish(undefined), 60_000)
@@ -639,6 +651,8 @@ const getTurnstileToken = async (action: string): Promise<string | undefined> =>
                 "error-callback": () => finish(undefined),
                 "expired-callback": () => finish(undefined),
                 "timeout-callback": () => finish(undefined),
+                "before-interactive-callback": () => showSlot(true),
+                "after-interactive-callback": () => showSlot(false),
             })
         } catch {
             finish(undefined)
@@ -714,13 +728,18 @@ const CheckCircle = ({ className, style }: { className?: string; style?: any }) 
 
 // ---- Steps (mirror src/features/getfeatured/*) ----
 
+// Where the step's Turnstile checkbox appears; no height until one shows.
+const TurnstileSlot = ({ slotRef }) => (
+    <div ref={slotRef} aria-live="polite" style={{ display: "flex", justifyContent: "center", width: "100%" }} />
+)
+
 const EmailIcon = () => (
     <div className="tf-iconBox">
         <img className="tf-iconImg" src={EMAIL_ICON} alt="Email Icon" loading="eager" />
     </div>
 )
 
-function EmailStep({ email, setEmail, onSendCode, isLoading, isValidEmail }) {
+function EmailStep({ email, setEmail, onSendCode, isLoading, isValidEmail, turnstileSlotRef }) {
     const active = isValidEmail && !isLoading
     return (
         <div className="tf-card">
@@ -750,13 +769,16 @@ function EmailStep({ email, setEmail, onSendCode, isLoading, isValidEmail }) {
                 </div>
 
                 <div className="tf-actions">
-                    <button
-                        className={`tf-btn ${active ? "tf-btnOn" : "tf-btnOff"}`}
-                        disabled={!active}
-                        onClick={onSendCode}
-                    >
-                        {isLoading ? "Sending..." : "Send code"}
-                    </button>
+                    <div style={{ display: "flex", flexDirection: "column", width: "100%" }}>
+                        <TurnstileSlot slotRef={turnstileSlotRef} />
+                        <button
+                            className={`tf-btn ${active ? "tf-btnOn" : "tf-btnOff"}`}
+                            disabled={!active}
+                            onClick={onSendCode}
+                        >
+                            {isLoading ? "Sending..." : "Send code"}
+                        </button>
+                    </div>
                     <div className="tf-helper">
                         <p className="tf-desktopOnly">
                             {email.trim().length > 0 ? (
@@ -775,7 +797,7 @@ function EmailStep({ email, setEmail, onSendCode, isLoading, isValidEmail }) {
 
 function OtpStep({
     email, otp, inputRefs, isLoading, error, onOtpChange, onKeyDown, onPaste,
-    onVerifyOtp, onResendCode, resendCooldown, onNotYou,
+    onVerifyOtp, onResendCode, resendCooldown, onNotYou, turnstileSlotRef,
 }) {
     const isOtpComplete = otp.every((d) => d.trim() !== "")
     const active = !isLoading && isOtpComplete
@@ -828,13 +850,16 @@ function OtpStep({
                         {isLoading ? "Verifying..." : "Verify"}
                     </button>
                     {error && <div className="tf-otpError">{error}</div>}
-                    <button
-                        onClick={onResendCode}
-                        disabled={isLoading || resendCooldown > 0}
-                        className="tf-resend"
-                    >
-                        {resendCooldown > 0 ? `Resend code in ${resendCooldown}s` : "Resend code"}
-                    </button>
+                    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", width: "100%" }}>
+                        <TurnstileSlot slotRef={turnstileSlotRef} />
+                        <button
+                            onClick={onResendCode}
+                            disabled={isLoading || resendCooldown > 0}
+                            className="tf-resend"
+                        >
+                            {resendCooldown > 0 ? `Resend code in ${resendCooldown}s` : "Resend code"}
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -1417,6 +1442,8 @@ const GetFeaturedFlow = ({ notifyError, reportFailure }) => {
     const [lastName, setLastName] = useState("")
     const [visitedCount, setVisitedCount] = useState("")
     const inputRefs = useRef<(HTMLInputElement | null)[]>([])
+    // Where a Turnstile checkbox appears (above Send code / Resend code).
+    const turnstileSlotRef = useRef<HTMLDivElement>(null)
     const [isLoading, setIsLoading] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const [showBackWarning, setShowBackWarning] = useState(false)
@@ -1582,7 +1609,7 @@ const GetFeaturedFlow = ({ notifyError, reportFailure }) => {
         // Always verify the email by OTP first. An application's status is
         // only shown after verify-otp succeeds (or to a valid session), so
         // typing someone else's address never reveals whether they applied.
-        const turnstile_token = await getTurnstileToken("request_otp")
+        const turnstile_token = await getTurnstileToken("request_otp", turnstileSlotRef.current)
         const result = await postJsonResult("/api/auth/request-otp", { email, turnstile_token })
         setIsLoading(false)
 
@@ -1602,7 +1629,7 @@ const GetFeaturedFlow = ({ notifyError, reportFailure }) => {
         if (!isValidEmail || resendCooldown > 0) return
         setIsLoading(true)
         setError(null)
-        const turnstile_token = await getTurnstileToken("request_otp")
+        const turnstile_token = await getTurnstileToken("request_otp", turnstileSlotRef.current)
         const result = await postJsonResult("/api/auth/request-otp", { email, turnstile_token })
         setIsLoading(false)
 
@@ -1819,6 +1846,7 @@ const GetFeaturedFlow = ({ notifyError, reportFailure }) => {
                     onVerifyOtp={handleVerifyOtp}
                     onResendCode={handleResendCode}
                     resendCooldown={resendCooldown}
+                    turnstileSlotRef={turnstileSlotRef}
                     onNotYou={() => {
                         setStep("email")
                         setOtp(Array(otpLength).fill(""))
@@ -1874,6 +1902,7 @@ const GetFeaturedFlow = ({ notifyError, reportFailure }) => {
             onSendCode={handleSendCode}
             isLoading={isLoading}
             isValidEmail={isValidEmail}
+            turnstileSlotRef={turnstileSlotRef}
         />
     )
 }

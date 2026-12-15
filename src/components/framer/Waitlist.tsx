@@ -37,13 +37,24 @@ const loadTurnstile = (): Promise<TurnstileApi | null> => {
   return turnstileScript;
 };
 
-const getTurnstileToken = async (action: string): Promise<string | undefined> => {
+const getTurnstileToken = async (action: string, slot?: HTMLElement | null): Promise<string | undefined> => {
   if (!TURNSTILE_SITE_KEY || typeof window === "undefined") return undefined;
   const api = await loadTurnstile();
   if (!api) return undefined;
+  // Inside the form's slot (above the button) when there is one; it opens only
+  // while Cloudflare shows the checkbox. Otherwise at the bottom of the screen.
+  const inForm = !!slot && slot.isConnected;
   const container = document.createElement("div");
-  container.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2147483647;";
-  document.body.appendChild(container);
+  if (inForm) {
+    container.style.cssText = "display:flex;justify-content:center;width:100%;";
+    slot.appendChild(container);
+  } else {
+    container.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2147483647;";
+    document.body.appendChild(container);
+  }
+  const showSlot = (visible: boolean) => {
+    if (inForm) slot.style.marginBottom = visible ? "12px" : "0";
+  };
   return new Promise((resolve) => {
     let widgetId: string | null = null;
     let settled = false;
@@ -59,6 +70,7 @@ const getTurnstileToken = async (action: string): Promise<string | undefined> =>
         }
       }
       container.remove();
+      showSlot(false);
       resolve(token);
     };
     const timer = setTimeout(() => finish(undefined), 60_000);
@@ -71,6 +83,8 @@ const getTurnstileToken = async (action: string): Promise<string | undefined> =>
         "error-callback": () => finish(undefined),
         "expired-callback": () => finish(undefined),
         "timeout-callback": () => finish(undefined),
+        "before-interactive-callback": () => showSlot(true),
+        "after-interactive-callback": () => showSlot(false),
       });
     } catch {
       finish(undefined);
@@ -82,6 +96,7 @@ function useWaitlistForm(apiUrl: string) {
   const [email, setEmail] = React.useState("");
   const [status, setStatus] = React.useState<"idle" | "loading" | "success" | "error" | "duplicate">("idle");
   const [message, setMessage] = React.useState("");
+  const turnstileSlot = React.useRef<HTMLDivElement>(null);
 
   const submit = async (e?: React.FormEvent) => {
     e?.preventDefault();
@@ -97,7 +112,7 @@ function useWaitlistForm(apiUrl: string) {
     setMessage("");
 
     try {
-      const turnstile_token = await getTurnstileToken("waitlist");
+      const turnstile_token = await getTurnstileToken("waitlist", turnstileSlot.current);
       const res = await fetch(apiUrl, {
         method: "POST",
         mode: "cors",
@@ -141,7 +156,7 @@ function useWaitlistForm(apiUrl: string) {
     }
   };
 
-  return { email, setEmail, status, message, submit };
+  return { email, setEmail, status, message, submit, turnstileSlot };
 }
 
 export default function WaitlistBar({
@@ -152,7 +167,7 @@ export default function WaitlistBar({
   showMessage = true,
   onSuccess,
 }: WaitlistBarProps) {
-  const { email, setEmail, status, message, submit } = useWaitlistForm(apiUrl);
+  const { email, setEmail, status, message, submit, turnstileSlot } = useWaitlistForm(apiUrl);
   const isLoading = status === "loading";
   const inputRef = React.useRef<HTMLInputElement>(null);
 
@@ -245,6 +260,7 @@ export default function WaitlistBar({
         }
       `}</style>
 
+      <div ref={turnstileSlot} style={{ display: "flex", justifyContent: "center", width: "100%" }} />
       <form onSubmit={submit} style={formStyle}>
         <input
           ref={inputRef}
