@@ -3,7 +3,7 @@ title: Architecture — Production Infrastructure
 description: How Travingat runs in production — services and domains, the Contabo host and its containers, the database and backups, storage buckets, background jobs, and security settings.
 category: Architecture
 author: Travingat Engineering
-updatedAt: 2026-12-14
+updatedAt: 2026-12-15
 ---
 
 # Architecture — Production Infrastructure
@@ -212,8 +212,10 @@ Limits count IPv6 visitors per /64 network (one home or phone gets a whole /64),
 can't be reached, the two code-verify limits refuse with **503** and `Retry-After: 30` ("Sign-in is briefly
 unavailable") rather than letting guesses through; every other limit lets the request through.
 
-User sign-in codes are 6 characters of capital letters and digits, without the look-alikes 0/O and 1/I/L (since
-2026-12-14; 4-digit codes are no longer accepted). Typed codes are matched in any case, ignoring spaces and dashes.
+User sign-in codes are 6 digits (since 2026-12-15), and the email's subject starts with the code, so Gmail's "Copy
+code" chip and the iPhone keyboard's "From Mail" autofill can pick it up; a whole autofilled code is spread over the
+boxes. From 2026-12-14 to 12-15 they were 6 capital letters and digits, which Gmail didn't recognise; those still
+match until they expire. 4-digit codes are no longer accepted. Typed codes are matched ignoring spaces and dashes.
 `request-otp` answers `code_length`, and every sign-in form (both landing forms and the Framer component) shows
 that many boxes. Admin codes are separate: still 6 digits.
 

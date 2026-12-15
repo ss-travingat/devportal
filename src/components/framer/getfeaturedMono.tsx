@@ -845,7 +845,7 @@ function OtpStep({
                                     inputRefs.current[index] = el
                                 }}
                                 type="text"
-                                inputMode="text"
+                                inputMode="numeric"
                                 autoComplete="one-time-code"
                                 autoCapitalize="characters"
                                 autoCorrect="off"
