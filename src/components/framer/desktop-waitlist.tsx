@@ -11,7 +11,7 @@ type WaitlistBarProps = {
 
 // Cloudflare Turnstile site key (public), the same as the app's
 // NEXT_PUBLIC_TURNSTILE_SITE_KEY. Empty: no check, sign-ups go as before.
-const TURNSTILE_SITE_KEY = "";
+const TURNSTILE_SITE_KEY = "0x4AAAAAAGwWDEeDlFc3kprY";
 
 // Copy of the app's src/lib/turnstile.ts (Framer can't import it): a one-time
 // token for the sign-up. The widget only shows when Cloudflare wants a tick;

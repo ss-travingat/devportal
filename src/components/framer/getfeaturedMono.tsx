@@ -31,7 +31,7 @@ const ERROR_ICON = appImage("/images/errors/something-went-wrong.png", 750)
 const STATUS_PAGE_URL = ""
 // Cloudflare Turnstile site key (public), the same as the app's
 // NEXT_PUBLIC_TURNSTILE_SITE_KEY. Empty: no check, the code request goes as before.
-const TURNSTILE_SITE_KEY = ""
+const TURNSTILE_SITE_KEY = "0x4AAAAAAGwWDEeDlFc3kprY"
 const DROPDOWN_ICON = CDN_ASSETS + "/get-featured/dropdown-icon.svg"
 const CLOSE_ICON = CDN_ASSETS + "/get-featured/close.svg"
 
