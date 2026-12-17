@@ -133,7 +133,7 @@ A nightly job (`core.celery.purge_recycle_bin_task`, runs at 02:00 UTC on the ma
 
 ## 7. Orphan files
 
-**Profiles → Orphans** lists R2 objects that nothing references. Since 2026-12-17 it scans the whole bucket (before, only `uploads/` and `featured/`), except each photo's working files (`raw/`, `optimized/`, `thumbnails/`, `sources/`, removed by the nightly sweep) and the sites' own files (`landingpage-assets/`, `email-assets/`); uploaded profile photos in `landingpage-assets/profiles/` and `landingpage-assets/featured/` are still scanned. A file counts as in use when any of these names it, under any host:
+**Profiles → Orphans** lists R2 objects that nothing references, in the folders photos are uploaded to: `uploads/`, `featured/`, `landingpage-assets/profiles/`, `landingpage-assets/featured/`, `collection/`, `country/`, `about/`, `cover/`, `avatar/`, `gallery/`, `explorercard/`, `profiles/`, `media/` and the older user-id folders (`<uuid>/...`). Until 2026-12-17 only the first four were scanned. Its delete takes only keys in those folders. Each photo's working files (`raw/`, `optimized/`, `thumbnails/`, `sources/`) are left to the nightly sweep, and the sites' own files are never touched. A new upload folder must be added to `_ORPHAN_SCAN_PREFIXES` (`profiles/views.py`) to be scanned. A file counts as in use when any of these names it, under any host:
 - profile and country photos, collection covers and header images;
 - user avatars and covers, and Explorer Card photos;
 - photos of soft-deleted profiles and users, which count as in use because they can be restored.
