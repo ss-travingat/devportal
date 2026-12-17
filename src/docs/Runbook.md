@@ -28,7 +28,7 @@ Use this page when production is down, when you need to restore the database, or
 | SSH | `ssh -i <deploy key> root@<server-ip>` (the same key works on all three) |
 | Code on the servers | Main: `/root/travingat/backend`, `/root/travingat/travingat-landing`. Load-test: `/root/travingat/travingat-admin` (copied by CI with rsync, no git), `/root/travingat/monitoring`. Media: `/root/travingat/backend` (copied by CI) |
 | Env files | `.env.prod` in each repo folder, with master copies `~/.env.backend`, `~/.env.landing` on main and `~/.env.admin` on the load-test server (the deploy restores `.env.prod` from these). Monitoring on the load-test server: `/root/travingat/monitoring/.env` and `metrics-token` (must match `METRICS_TOKEN` in the backend env) |
-| Containers on main | `travingat-backend`, `travingat-db`, `travingat-redis`, `travingat-celery-maintenance`, `travingat-celery-email`, `travingat-celery-beat`, `nginx-proxy`, `travingat-landing`, `travingat-landing-2`, the exporters, `travingat-promtail` |
+| Containers on main | `travingat-backend`, `travingat-db`, `travingat-redis`, `travingat-celery-maintenance`, `travingat-celery-email`, `travingat-celery-beat`, `nginx-proxy`, `travingat-landing`, `travingat-landing-2`, `travingat-landing-3`, the exporters, `travingat-promtail` |
 | Containers on the load-test server | `travingat-admin`, `travingat-grafana`, `travingat-prometheus`, `travingat-loki`, `travingat-uptime-kuma` |
 | Cloudflare tunnels | Main's serves `api.` and `app.travingat.com`; the load-test server's serves `admin.` (`localhost:3000`), `grafana.` (`localhost:3030`) and `status.travingat.com` (`localhost:3002`) |
 | Docker network | `travingat-net` (external; created by the deploy scripts) |

@@ -88,14 +88,14 @@ Three servers since 2026-12-17, joined by WireGuard (main `10.8.0.1`, media `10.
 
 | Container | Role | Resource limit |
 | :--- | :--- | :--- |
-| `travingat-backend` | Django API (gunicorn + Uvicorn, port 8000); also published on `10.8.0.1:8000` for the load-test server | none set |
-| `travingat-db` | PostgreSQL 18 Alpine, volume `postgres_data`; also on `10.8.0.1:5432` for the media server | 1 CPU, 2048 MB |
-| `travingat-redis` | Redis 7: Celery broker, Channels layer, cache. Password, AOF on volume `redis_data`, `maxmemory 1gb` with `noeviction` (writes fail when full, nothing is dropped); also on `10.8.0.1:6379` for the media server | none set |
-| `travingat-celery-maintenance` | Worker for the `maintenance` queue | none set |
+| `travingat-backend` | Django API (gunicorn, 6 Uvicorn workers, port 8000); also published on `10.8.0.1:8000` for the load-test server | none set |
+| `travingat-db` | PostgreSQL 18 Alpine, volume `postgres_data`; also on `10.8.0.1:5432` for the media server | 3 CPU, 4096 MB; first in line for CPU |
+| `travingat-redis` | Redis 7: Celery broker, Channels layer, cache. Password, AOF on volume `redis_data`, `maxmemory 1gb` with `noeviction` (writes fail when full, nothing is dropped); also on `10.8.0.1:6379` for the media server | none set; first in line for CPU |
+| `travingat-celery-maintenance` | Worker for the `maintenance` queue, 2 processes | 1 CPU; last in line for CPU |
 | `travingat-celery-email` | Worker for the `email` queue (sign-in codes), 2 processes | 0.5 CPU, 512 MB |
-| `travingat-celery-beat` | Schedules the periodic jobs | none set |
+| `travingat-celery-beat` | Schedules the periodic jobs | none set; last in line for CPU |
 | `nginx-proxy` | Routes `api.` and `app.travingat.com` to containers by `VIRTUAL_HOST`; reached only through the Cloudflare tunnel | none set |
-| `travingat-landing`, `travingat-landing-2` | Next.js landing (port 3000) | 1 CPU, 1536 MB each |
+| `travingat-landing`, `travingat-landing-2`, `travingat-landing-3` | Next.js landing (port 3000), three copies | 1.5 CPU, 1536 MB each |
 | exporters, `travingat-promtail` | node, cAdvisor, Postgres and Redis exporters on `10.8.0.1` (scraped from the load-test server); Promtail ships every container's logs to Loki there | small |
 
 **Media server:** the `images`, `images-bulk` and `thumbnails` workers (`docker-compose.media.yml`), reaching Postgres and Redis over WireGuard. The image and thumbnail workers on main run at 0 (`MEDIA_SERVER=remote`).
