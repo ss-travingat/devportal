@@ -3,7 +3,7 @@ title: Architecture — Production Infrastructure
 description: How Travingat runs in production — services and domains, the Contabo host and its containers, the database and backups, storage buckets, background jobs, and security settings.
 category: Architecture
 author: Travingat Engineering
-updatedAt: 2026-12-15
+updatedAt: 2026-12-17
 ---
 
 # Architecture — Production Infrastructure
@@ -16,20 +16,18 @@ Travingat runs on a single Contabo VPS with Docker, behind Cloudflare. The VPS h
 
 ```mermaid
 flowchart TD
-    User["Browsers"] -->|HTTPS| CF["Cloudflare\nSSL, DDoS protection, caching, WebSockets"]
+    User["Browsers"] -->|HTTPS| CF["Cloudflare\nSSL, DDoS protection, Access, WebSockets"]
     Team["Travingat team"] -->|HTTPS| Vercel["Vercel\ndevportal.travingat.com"]
 
-    subgraph VPS["Contabo VPS (Docker, network travingat-net)"]
+    subgraph Main["Main server (Contabo): the public app only"]
         Nginx["nginx-proxy\nroutes by host name"]
         Landing["travingat-landing\napp.travingat.com"]
-        Admin["travingat-admin\nadmin.travingat.com"]
-        Backend["travingat-backend\napi.travingat.com\nDjango + Daphne"]
+        Backend["travingat-backend\napi.travingat.com"]
         DB[("travingat-db\nPostgreSQL 18")]
         Redis[("travingat-redis\nRedis 7")]
-        Workers["Celery workers\nimages, thumbnails, maintenance + beat"]
+        Workers["Celery: maintenance, email + beat"]
 
         Nginx --> Landing
-        Nginx --> Admin
         Nginx --> Backend
         Landing -->|internal| Backend
         Backend --> DB
@@ -38,12 +36,27 @@ flowchart TD
         Workers --> DB
     end
 
-    CF -->|HTTP| Nginx
+    subgraph Media["Media server: photo processing"]
+        MediaWorkers["Celery: images, images-bulk, thumbnails"]
+    end
+
+    subgraph Tools["Load-test server: internal tools"]
+        Admin["travingat-admin\nadmin.travingat.com"]
+        Mon["Grafana, Prometheus, Loki,\nUptime Kuma"]
+        CI["GitHub Actions runners"]
+    end
+
+    CF -->|tunnel on main| Nginx
+    CF -->|tunnel on load-test| Admin
+    CF -->|tunnel on load-test| Mon
     Vercel -->|API calls| CF
+    MediaWorkers -->|WireGuard| DB
+    MediaWorkers -->|WireGuard| Redis
+    Admin -->|WireGuard| Backend
+    Mon -->|WireGuard: metrics, logs| Main
     Backend --> R2[("Cloudflare R2\ntravingat")]
-    Workers --> R2
+    MediaWorkers --> R2
     Workers -->|hourly pg_dump| R2B[("Cloudflare R2\ntravingat-db-backups")]
-    User -->|photos| CDN["cdn.travingat.com"] --> R2
 ```
 
 `travingat.com` itself is the Framer marketing site. A Cloudflare Worker sends Framer's own routes to Framer and redirects any other path (a username) to `app.travingat.com/<username>`.
@@ -54,32 +67,48 @@ flowchart TD
 
 | Repository | Serves | Hosted on | Stack | Responsibilities |
 | :--- | :--- | :--- | :--- | :--- |
-| `travingat-landing` | `app.travingat.com` | Contabo VPS | Next.js 16.4, React 19.2, TypeScript 5.9, Tailwind 4 | Public creator profiles, Explorer Cards, Get Featured application and profile builder |
-| `travingat-admin` | `admin.travingat.com` | Contabo VPS | Next.js 16.4, React 19.2, TypeScript 5.9, Tailwind 4 | Profile review, Get Featured approvals, profile editor, waitlist, users, recycle bin |
+| `travingat-landing` | `app.travingat.com` | Main server | Next.js 16.4, React 19.2, TypeScript 5.9, Tailwind 4 | Public creator profiles, Explorer Cards, Get Featured application and profile builder |
+| `travingat-admin` | `admin.travingat.com` | Load-test server | Next.js 16.4, React 19.2, TypeScript 5.9, Tailwind 4 | Profile review, Get Featured approvals, profile editor, waitlist, users, recycle bin |
 | `devportal` | `devportal.travingat.com` | Vercel | Next.js 16.4, React 19.3, Tailwind 4, Mermaid 12 | Media Engine dashboards, service-cost tracking, these docs |
-| `backend` | `api.travingat.com` | Contabo VPS | Python 3.11, Django 4.2.30, DRF 3.16, Daphne 4.2, Channels 4.3 | All APIs and business rules, WebSockets, Celery jobs, media processing, backups |
+| `backend` | `api.travingat.com` | Main server (photo processing on the media server) | Python 3.11, Django 4.2.30, DRF 3.16, Daphne 4.2, Channels 4.3 | All APIs and business rules, WebSockets, Celery jobs, media processing, backups |
 
 **Deploys.** A push to `main` deploys each app:
 - **Backend:** GitHub Actions runs `ruff`, `manage.py check` and the Django test suite (against a throwaway Postgres service), then SSHes to the VPS, resets to `origin/main` and rebuilds the containers. Migrations run when the container starts.
-- **Landing:** GitHub Actions typechecks and builds, then deploys to the VPS.
+- **Landing:** GitHub Actions typechecks and builds, then deploys to the main server.
+- **Admin:** GitHub Actions typechecks and builds, then copies the commit to the load-test server with rsync (that server has no GitHub access) and rebuilds the container there.
 - **Devportal:** Vercel builds and deploys it from GitHub.
 
 ---
 
-## 3. Containers on the VPS
+## 3. Servers and containers
+
+Three servers since 2026-12-17, joined by WireGuard (main `10.8.0.1`, media `10.8.0.2`, load-test `10.8.0.3`). Main keeps only the public app; internal tools moved off it.
+
+**Main server** (the public app):
 
 | Container | Role | Resource limit |
 | :--- | :--- | :--- |
-| `travingat-backend` | Django API served by Daphne (port 8000) | none set |
-| `travingat-db` | PostgreSQL 18 Alpine, volume `postgres_data` | 1 CPU, 2048 MB |
-| `travingat-redis` | Redis 7: Celery broker, Channels layer, cache. Password, AOF on volume `redis_data`, `maxmemory 1gb` with `noeviction` (writes fail when full, nothing is dropped) | none set |
-| `travingat-celery-image` | Worker for the `images` queue, 2 processes | 1 CPU, 1536 MB |
-| `travingat-celery-thumbnail` | Worker for the `thumbnails` queue, 2 processes | 1 CPU, 1536 MB |
+| `travingat-backend` | Django API (gunicorn + Uvicorn, port 8000); also published on `10.8.0.1:8000` for the load-test server | none set |
+| `travingat-db` | PostgreSQL 18 Alpine, volume `postgres_data`; also on `10.8.0.1:5432` for the media server | 1 CPU, 2048 MB |
+| `travingat-redis` | Redis 7: Celery broker, Channels layer, cache. Password, AOF on volume `redis_data`, `maxmemory 1gb` with `noeviction` (writes fail when full, nothing is dropped); also on `10.8.0.1:6379` for the media server | none set |
 | `travingat-celery-maintenance` | Worker for the `maintenance` queue | none set |
 | `travingat-celery-email` | Worker for the `email` queue (sign-in codes), 2 processes | 0.5 CPU, 512 MB |
 | `travingat-celery-beat` | Schedules the periodic jobs | none set |
-| `nginx-proxy` | Routes `*.travingat.com` to containers by `VIRTUAL_HOST`; the only public port (80) | none set |
-| `travingat-landing`, `travingat-admin` | Next.js apps (port 3000), from each repo's own `docker-compose.prod.yml` | 1 CPU, 1536 MB each |
+| `nginx-proxy` | Routes `api.` and `app.travingat.com` to containers by `VIRTUAL_HOST`; reached only through the Cloudflare tunnel | none set |
+| `travingat-landing`, `travingat-landing-2` | Next.js landing (port 3000) | 1 CPU, 1536 MB each |
+| exporters, `travingat-promtail` | node, cAdvisor, Postgres and Redis exporters on `10.8.0.1` (scraped from the load-test server); Promtail ships every container's logs to Loki there | small |
+
+**Media server:** the `images`, `images-bulk` and `thumbnails` workers (`docker-compose.media.yml`), reaching Postgres and Redis over WireGuard. The image and thumbnail workers on main run at 0 (`MEDIA_SERVER=remote`).
+
+**Load-test server** (internal tools; renewed 2026-12-17):
+
+| Container | Role |
+| :--- | :--- |
+| `travingat-admin` | Admin dashboard on `127.0.0.1:3000`, calling the API at `http://10.8.0.1:8000` |
+| `travingat-grafana`, `travingat-prometheus`, `travingat-loki`, `travingat-uptime-kuma` | Monitoring (`backend/monitoring/docker-compose.tools.yml`), Grafana on `127.0.0.1:3030`, Kuma on `127.0.0.1:3002`, Loki also on `10.8.0.3:3100` for main's Promtail |
+| GitHub Actions runners | CI for all repos (label `travingat-ci`), and the load generator during load tests |
+
+Its own `cloudflared` tunnel serves `admin.`, `grafana.` and `status.travingat.com`. Main's firewall (`travingat-edge-firewall`, chain `TRAVINGAT-TOOLS`) lets this server open only the API and exporter ports on main, never Postgres, Redis or SSH, because it also runs CI jobs.
 
 There is no worker for the `videos` queue in production. That is fine while video upload is disabled in the product, but a `videos` worker must be added before video is switched on.
 

@@ -3,7 +3,7 @@ title: Runbook — Troubleshooting, Restore & Server Migration
 description: Step-by-step procedures for when something is down, for restoring the database from a backup, and for moving one service or the whole stack to another server.
 category: Operations
 author: Travingat Engineering
-updatedAt: 2026-12-14
+updatedAt: 2026-12-17
 ---
 
 # Runbook — Troubleshooting, Restore & Server Migration
@@ -24,16 +24,18 @@ Use this page when production is down, when you need to restore the database, or
 
 | Thing | Where |
 | :--- | :--- |
-| Server | Contabo VPS. The IP is in the Cloudflare DNS A records and the GitHub org secret `SSH_HOST` |
-| SSH | `ssh -i <deploy key> root@<server-ip>` |
-| Code on the server | `/root/travingat/backend`, `/root/travingat/travingat-landing`, `/root/travingat/travingat-admin` (the workflow defaults; overridden by the `BACKEND_PATH` / `LANDING_PATH` / `ADMIN_PATH` secrets if those are set) |
-| Env files | `.env.prod` in each repo folder, with master copies `~/.env.backend`, `~/.env.landing`, `~/.env.admin` (the deploy restores `.env.prod` from these) |
-| Containers | `travingat-backend`, `travingat-db`, `travingat-redis`, `travingat-celery-image`, `travingat-celery-thumbnail`, `travingat-celery-maintenance`, `travingat-celery-email`, `travingat-celery-beat`, `nginx-proxy`, `travingat-landing`, `travingat-admin` |
+| Servers | **Main** (the public app: API, landing, Postgres, Redis, Celery maintenance/email/beat), **media** (photo workers) and **load-test** (admin, Grafana, Prometheus, Loki, Uptime Kuma, CI runners), joined by WireGuard: main `10.8.0.1`, media `10.8.0.2`, load-test `10.8.0.3`. IPs: each repo's `SSH_HOST` / `MEDIA_SSH_HOST` secret (admin's `SSH_HOST` is the load-test server) |
+| SSH | `ssh -i <deploy key> root@<server-ip>` (the same key works on all three) |
+| Code on the servers | Main: `/root/travingat/backend`, `/root/travingat/travingat-landing`. Load-test: `/root/travingat/travingat-admin` (copied by CI with rsync, no git), `/root/travingat/monitoring`. Media: `/root/travingat/backend` (copied by CI) |
+| Env files | `.env.prod` in each repo folder, with master copies `~/.env.backend`, `~/.env.landing` on main and `~/.env.admin` on the load-test server (the deploy restores `.env.prod` from these). Monitoring on the load-test server: `/root/travingat/monitoring/.env` and `metrics-token` (must match `METRICS_TOKEN` in the backend env) |
+| Containers on main | `travingat-backend`, `travingat-db`, `travingat-redis`, `travingat-celery-maintenance`, `travingat-celery-email`, `travingat-celery-beat`, `nginx-proxy`, `travingat-landing`, `travingat-landing-2`, the exporters, `travingat-promtail` |
+| Containers on the load-test server | `travingat-admin`, `travingat-grafana`, `travingat-prometheus`, `travingat-loki`, `travingat-uptime-kuma` |
+| Cloudflare tunnels | Main's serves `api.` and `app.travingat.com`; the load-test server's serves `admin.` (`localhost:3000`), `grafana.` (`localhost:3030`) and `status.travingat.com` (`localhost:3002`) |
 | Docker network | `travingat-net` (external; created by the deploy scripts) |
 | Database volume | `postgres_data` (Docker named volume, usually `backend_postgres_data`) |
 | Backups in R2 | bucket `travingat-db-backups`: `backups/hourly/db_backup_travingat_prod_<YYYYMMDD_HHMMSS>.dump` (24 h) and `backups/daily/travingat_prod_<YYYYMMDD>.dump` (30 days) |
 | Manual dumps | `~/backups/` on the server |
-| Health checks | `https://api.travingat.com/api/health`, `https://app.travingat.com/api/health`, `https://admin.travingat.com/api/health` |
+| Health checks | `https://api.travingat.com/api/health`, `https://app.travingat.com/api/health`; admin from the load-test server: `curl http://127.0.0.1:3000/api/health` (the public URL is behind Cloudflare Access) |
 | Redeploy without a code change | GitHub → repo → **Actions → Deploy … → Run workflow** |
 | devportal | Vercel (not on the server) |
 
@@ -94,10 +96,12 @@ flowchart TD
 ### 1.3 One app down (502 / 503 on one subdomain)
 
 ```bash
-docker ps -a --filter name=travingat-landing      # or travingat-admin, travingat-backend
+docker ps -a --filter name=travingat-landing      # or travingat-backend (main server)
 docker logs --tail 100 travingat-landing
 docker restart travingat-landing
 ```
+
+Admin, Grafana and Uptime Kuma run on the **load-test server**: run the same commands there (`travingat-admin`, `travingat-grafana`, `travingat-uptime-kuma`), and check its tunnel with `systemctl status cloudflared`. Admin needs WireGuard to reach the API: `ping 10.8.0.1` and `curl http://10.8.0.1:8000/api/health` from that server.
 
 If it keeps exiting, redeploy it: **Actions → Deploy → Run workflow** in that repo. Or on the server:
 
@@ -409,6 +413,8 @@ A backup you have never restored is a guess. Once a month, on your own machine:
 ## 3. Move to another server
 
 ### 3.1 Whole stack to a new server
+
+> Since 2026-12-17 this moves the **main** server only. Admin and monitoring live on the load-test server: skip their lines below (clone, env, start), and afterwards point WireGuard at the new main (the media and load-test servers' `wg0.conf` `Endpoint`, main's `[Peer]` blocks), reinstall `travingat-edge-firewall` (travingat-loadtest repo, `server/firewall/`) and start the exporters and Promtail on the new main.
 
 ```mermaid
 flowchart TD
