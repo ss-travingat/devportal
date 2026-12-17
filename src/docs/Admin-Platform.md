@@ -3,7 +3,7 @@ title: Admin Platform — Operations Dashboard
 description: What the Travingat team does in admin.travingat.com — profile review, Get Featured approvals, the profile editor and sample profiles, waitlist and users, and the recycle bin — and what each action changes.
 category: Architecture
 author: Travingat Engineering
-updatedAt: 2026-12-14
+updatedAt: 2026-12-17
 ---
 
 # Admin Platform — Operations Dashboard
@@ -133,7 +133,7 @@ A nightly job (`core.celery.purge_recycle_bin_task`, runs at 02:00 UTC on the ma
 
 ## 7. Orphan files
 
-**Profiles → Orphans** lists R2 objects under the upload prefixes that nothing references:
+**Profiles → Orphans** lists R2 objects that nothing references. Since 2026-12-17 it scans the whole bucket (before, only `uploads/` and `featured/`), except each photo's working files (`raw/`, `optimized/`, `thumbnails/`, `sources/`, removed by the nightly sweep) and the sites' own files (`landingpage-assets/`, `email-assets/`); uploaded profile photos in `landingpage-assets/profiles/` and `landingpage-assets/featured/` are still scanned. A file counts as in use when any of these names it, under any host:
 - profile and country photos, collection covers and header images;
 - user avatars and covers, and Explorer Card photos;
 - photos of soft-deleted profiles and users, which count as in use because they can be restored.
