@@ -3,7 +3,7 @@ title: Media Engine — Processing Pipeline
 description: How every photo uploaded to Travingat becomes a small, web-ready AVIF with a thumbnail and blurhash — ingestion paths, data model, encoding settings, queues, scheduled scans, live status and recovery.
 category: Architecture
 author: Travingat Engineering
-updatedAt: 2026-12-14
+updatedAt: 2026-12-19
 ---
 
 # Media Engine — Processing Pipeline
@@ -104,6 +104,7 @@ erDiagram
 
 - **Soft delete:** the default `MediaAsset` manager hides deleted assets, and `all_objects` includes them.
 - **Variants:** each asset has at most one `OPTIMIZED` variant and one `THUMBNAIL_720`.
+- **One copy per file (since 2026-12-19):** a published photo's variants point at its public files, `<upload key>.avif` and `thumbnails/<upload key>_720.avif`, and those are the only copies. Until then a working copy of each was also kept under `optimized/<id>/` and `thumbnails/<id>/`: identical bytes, 62% of the bucket. `python manage.py dedupe_media_copies` (dry run; `--apply` to act) points older variants at their public files and deletes a working copy only when the public file has exactly the same bytes, the photo isn't in the recycle bin, and no row links to the copy itself. Local stacks without R2 still keep working copies.
 - **Live updates:** every `MediaJob` and `JobLog` save is broadcast over WebSockets (§6).
 - **Links into profiles:** profile and card photos are stored as URLs, not foreign keys. An asset is matched to them by its `remote_key`. See [Data Model](/tech-docs/Data-Model).
 
@@ -250,12 +251,12 @@ sequenceDiagram
 flowchart LR
     Asset["MediaAsset"] -->|soft delete| Bin["Recycle bin\n(hidden from normal views)"]
     Bin -->|restore| Asset
-    Bin -->|permanent delete| Purge["Raw file and every variant\nremoved from R2, then the row"]
+    Bin -->|permanent delete| Purge["Row deleted, then its working\nfiles removed from R2"]
     Asset -.->|delete / restore / processed| Counter["UserStorage counters"]
 ```
 
 - **Soft delete and restore** are instant and keep the files.
-- **Permanent delete** removes the raw file and all variants from R2 before deleting the row.
+- **Permanent delete** deletes the row, then its working files (`raw/`, `optimized/`, `thumbnails/` under the asset's id) from R2; the nightly sweep catches any it missed. The public photo and thumbnail are not deleted with it: profiles and cards may still show them, and the orphan cleanup removes them once nothing names them.
 - **Storage counters:** `devportal_userstorage` keeps per-user byte counts. They're updated on delete, restore and successful processing, and reconciled nightly.
 
 > **Orphan cleanup:** the orphan scanner (Profiles → Orphans in admin, and the devportal Orphans tab) lists R2 objects that no profile, card or user references. Its delete **permanently** removes them from R2, so check the list first. Photos of soft-deleted profiles and users count as referenced. Files younger than 24 hours are never listed, and the delete re-checks every key against the database, skipping any that became referenced since the scan. Each delete run records who ran it (the signed-in admin's email, or "service token" when devportal called without an admin session), their IP and every key it deleted, in one `ORPHAN_CLEANUP_RUN` row of `media_engine_usageevent`, and logs a WARNING line naming the admin (since 2026-12-14; the cleanup of 2026-12-08 left no record of who ran it). The **Scan** button queues the scan on the maintenance worker and waits for the result; the list otherwise comes from the nightly scan (cached for 24 hours).
