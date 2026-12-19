@@ -1,6 +1,6 @@
 ---
 title: Media Engine — Processing Pipeline
-description: How every photo uploaded to Travingat becomes a small, web-ready AVIF with a thumbnail and blurhash — ingestion paths, data model, encoding settings, queues, scheduled scans, live status and recovery.
+description: How every photo uploaded to Travingat becomes a small, web-ready AVIF with a thumbnail and blurhash — ingestion paths, data model, encoding settings, where it runs, queues, scheduled scans, job status and recovery.
 category: Architecture
 author: Travingat Engineering
 updatedAt: 2026-12-19
@@ -8,20 +8,61 @@ updatedAt: 2026-12-19
 
 # Media Engine — Processing Pipeline
 
-The Media Engine turns uploaded media into compact, web-ready files. Photos become AVIF with a 720px thumbnail and a blurhash placeholder. Job progress is shown live on the devportal **Media Engine** dashboard (`/media-engine`), and the **Media Portal** (`/media-portal`) is a sandbox for testing the pipeline.
+The Media Engine turns uploaded media into compact, web-ready files. Photos become AVIF with a 720px thumbnail and a blurhash placeholder. Job progress is shown on the devportal **Media Engine** dashboard (`/media-engine`), which refreshes every few seconds, and the **Media Portal** (`/media-portal`) is a sandbox for testing the pipeline.
 
-> **Video:** the backend can encode video (AV1 + Opus, WebM), but creators can only upload images today, and production has no worker for the `videos` queue. Add one before video is switched on.
+> **Video:** the backend can encode video (AV1 + Opus, WebM), but creators can only upload images today, and the `videos` worker (`travingat-media-video`) is defined but not started. Start it before video is switched on.
 
 ---
 
 ## 1. Where the code lives
 
-| Backend app | Role | Key files |
-| :--- | :--- | :--- |
-| `media_engine/` | The production pipeline | `models.py`, `tasks.py`, `views.py`, `consumers.py`, `services/image_processor.py`, `services/video_processor.py`, `services/storage.py` |
-| `devportal/` | The Media Portal sandbox and storage accounting | `models.py` (`DevportalImageUpload`, `UserStorage`, `ServiceSubscription`), `views.py`, `tasks.py`, `services.py` |
+| Backend app     | Role                                            | Key files                                                                                                                                |
+| :-------------- | :---------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------- |
+| `media_engine/` | The production pipeline                         | `models.py`, `tasks.py`, `views.py`, `consumers.py`, `services/image_processor.py`, `services/video_processor.py`, `services/storage.py` |
+| `devportal/`    | The Media Portal sandbox and storage accounting | `models.py` (`DevportalImageUpload`, `UserStorage`, `ServiceSubscription`), `views.py`, `tasks.py`, `services.py`                        |
 
 Queue routing (`CELERY_TASK_ROUTES`) and the schedule (`CELERY_BEAT_SCHEDULE`) are in `core/settings.py`; the Celery app is `core/celery.py`.
+
+---
+
+## 1a. Where it runs
+
+Since 2026-12-16 the photo work runs on its own **media server** (8 vCPU, 24 GB), not on the main server. It runs the same code and Docker image (`docker-compose.media.yml`), but only the photo workers: no API, database or web traffic. Queueing still happens on main. The API puts jobs in main's Redis, the media server's workers pick them up over WireGuard, read and write Postgres over WireGuard, and move files to and from R2 directly.
+
+```mermaid
+flowchart LR
+    Browser["Browser"]
+    R2[("Cloudflare R2")]
+
+    subgraph Main["Main server · 10.8.0.1"]
+        API["travingat-backend"]
+        Redis[("Redis\nqueues: images,\nimages-bulk, thumbnails")]
+        DB[("Postgres\nMediaAsset, MediaJob")]
+        Maint["celery-maintenance\n2-hourly and nightly scans"]
+    end
+
+    subgraph Media["Media server · 10.8.0.2 · cores 1-7"]
+        IMG["media-image\n28 slots, new uploads"]
+        BULK["media-image-bulk\n4 slots, backfill"]
+        TH["media-thumbnail\n2 slots"]
+    end
+
+    Dash["devportal dashboard\npolls every 3-6 s"]
+
+    Browser -->|"1. upload"| R2
+    Browser -->|"2. optimize"| API
+    API -->|"3. queue"| Redis
+    Maint -->|"backfill"| Redis
+    API --> DB
+    Redis ==>|"4. WireGuard"| Media
+    Media ==>|"job status, WireGuard"| DB
+    Media <-->|"5. download, encode,\nupload .avif"| R2
+    Dash -->|"via api.travingat.com"| API
+```
+
+- **Which server processes photos** is set by `MEDIA_SERVER` in main's `.env.prod`: `remote` (live) means only the media server does. If it is lost, set `shared` and redeploy, and main's own workers take over at about 50 photos a minute.
+- **Job logs say where a job ran:** workers on the media server are named `@media`, main's are `@main`.
+- The servers, network and firewalls are described in [Servers & Network](/tech-docs/Servers-and-Network).
 
 ---
 
@@ -71,7 +112,7 @@ erDiagram
         int original_height
         string blurhash
         string remote_key "R2 key, indexed"
-        string source_key "HEIC original under sources/, nullable"
+        string source_key "HEIC original under sources/ (server safety net), nullable"
         json crop "crop applied to the source, 0-1 fractions, nullable"
         datetime deleted_at "recycle bin"
         text delete_reason
@@ -105,7 +146,7 @@ erDiagram
 - **Soft delete:** the default `MediaAsset` manager hides deleted assets, and `all_objects` includes them.
 - **Variants:** each asset has at most one `OPTIMIZED` variant and one `THUMBNAIL_720`.
 - **One copy per file (since 2026-12-19):** a published photo's variants point at its public files, `<upload key>.avif` and `thumbnails/<upload key>_720.avif`, and those are the only copies. Until then a working copy of each was also kept under `optimized/<id>/` and `thumbnails/<id>/`: identical bytes, 62% of the bucket. `python manage.py dedupe_media_copies` (dry run; `--apply` to act) handles older photos, only for active records whose files are over 48 hours old and that no row links to directly: it points variants at their public files and deletes a working copy with exactly the same bytes; restores a missing public file from the working copy when a page uses the photo; and deletes leftovers no variant names (old 144 px thumbnails, and copies old reruns saved under a new name, once the public photo exists and is in use). A public file that differs from its working copy is left alone: it was usually replaced later. Local stacks without R2 still keep working copies.
-- **Live updates:** every `MediaJob` and `JobLog` save is broadcast over WebSockets (§6).
+- **Status updates:** the dashboard polls the API for job status (§6). Every `MediaJob` and `JobLog` save is also broadcast over Channels, though nothing listens to it today.
 - **Links into profiles:** profile and card photos are stored as URLs, not foreign keys. An asset is matched to them by its `remote_key`. See [Data Model](/tech-docs/Data-Model).
 
 ---
@@ -115,6 +156,7 @@ erDiagram
 ### Images (libvips → AVIF)
 
 - **Resize:** fit within 1920×1080, never upscaled.
+- **Encoder effort:** AVIF effort 2 (`AVIF_EFFORT`), about a third less encode CPU than effort 3 (measured 2026-12-16).
 - **Quality ladder:** decreasing quality is tried until the output is under the size budget (2 MB by default).
 - **Profile media:** avatars, covers and profile images use a fixed high quality instead of the ladder.
 - **Small files:** images under 250 KB skip resizing but are still converted to AVIF.
@@ -127,19 +169,19 @@ AV1 (libsvtav1) and Opus, capped at 1920×1080. Files under 2 MB are stored as-i
 
 ### Limits (environment-configurable)
 
-| Setting | Default |
-| :--- | :--- |
-| Max image upload | 25 MB (the product's upload screens limit photos to 20 MB) |
-| Max video upload | 500 MB |
-| Max optimised image | 2 MB |
-| Max optimised video | 50 MB |
-| Image optimisation threshold | 250 KB |
-| Video optimisation threshold | 2 MB |
-| Raw file retention | 24 hours |
+| Setting                      | Default                                                    |
+| :--------------------------- | :--------------------------------------------------------- |
+| Max image upload             | 25 MB (the product's upload screens limit photos to 20 MB) |
+| Max video upload             | 500 MB                                                     |
+| Max optimised image          | 2 MB                                                       |
+| Max optimised video          | 50 MB                                                      |
+| Image optimisation threshold | 250 KB                                                     |
+| Video optimisation threshold | 2 MB                                                       |
+| Raw file retention           | 24 hours                                                   |
 
-### HEIC photos (profile and cover photos)
+### HEIC photos (iPhones, some Android phones)
 
-Chrome, Edge and Firefox can't display HEIC. For **profile and cover photos** (the Explorer Card form, the Get Featured profile step, and the admin profile editor's avatar and cover), the browser only makes a quick JPEG to crop on. The HEIC itself is uploaded unchanged, and the media engine makes the AVIF from it.
+Chrome, Edge and Firefox can't display HEIC. So since 2026-12-16 **the HEIC never leaves the device**: the browser turns it into a JPEG as soon as it's picked, and from then on it's a JPEG like any other photo. It's shown in the crop modal and the tiles, uploaded under the photo's final `.avif` name, and replaced there by the media engine's AVIF. Every browser can show the photo at that address until the AVIF lands, and the engine gets the same file type from every device.
 
 ```mermaid
 sequenceDiagram
@@ -148,51 +190,47 @@ sequenceDiagram
     participant App as Browser
     participant API as Backend
     participant R2 as Cloudflare R2
+    participant W as Media worker
     User->>App: Picks a HEIC photo
-    App->>API: Presign (purpose "source")
-    App->>R2: Upload the original to sources/ (in the background)
-    App->>App: Quick JPEG preview (2048 px, 80%)
-    User->>App: Crops the preview, saves
-    App->>R2: Upload the preview (or its crop) as the photo itself
-    App->>API: Optimize with sourceKey (+ crop)
-    API->>R2: AVIF made from the original overwrites the preview, then the original is deleted
+    App->>App: Detects HEIC from the file's bytes
+    App->>App: Converts it to JPEG (2048 px max, 92%, P3 to sRGB)
+    User->>App: Crops it like any photo
+    App->>API: Presign the photo's .avif key
+    App->>R2: Upload the JPEG to that key (as image/jpeg)
+    App->>API: Optimize
+    API->>W: Job on the images queue
+    W->>R2: AVIF overwrites the JPEG at the same key
 ```
 
-- **How it's detected:** from the file's bytes, not its MIME type or file name.
-- **The preview:**
-  - **How it's made:** Safari decodes HEIC itself. Other browsers lazy-load `heic-to` (libheif in WebAssembly, LGPL-3.0, about 3 MB, run in a worker), which is only downloaded when someone picks a HEIC.
-  - **Size and colour:** it's capped at 2048 px and saved at 80% quality, since it's only for cropping. P3 colours are converted for it. P3 is recognised from the colour profile's primaries, not its name (Apple calls it "Display P3", Samsung "DCI-P3 D65"), and the colour box is found wherever it sits in the file (Samsung puts it at the end).
-  - **Timing:** in Chrome on an M-series Mac, a 12 MP photo takes about 1 s and a 50 MP Samsung photo about 3 s. Slow phones take longer.
-- **The preview is temporary.** It sits at the photo's real key, so the photo shows everywhere straight away. Processing overwrites it with the AVIF, the same way the country and collection thumbnail previews work.
-- **Cropping:** the crop is made on the preview, as for any photo.
-  - **Get Featured and the admin editor** bake the crop into the photo. The optimize call also sends it as fractions of the photo (`crop: {x, y, width, height}`, each 0–1), and the server applies it to the original, so the result isn't limited to the preview's resolution.
-  - **The Explorer Card** applies its crop when it's displayed, as before. Its two copies of each photo come from one uploaded original.
-- **Orientation, colour and metadata on the server:**
-  - It applies the photo's rotation and converts it to sRGB. That covers an embedded ICC profile (iPhone, Samsung) and an nclx Display P3 tag, which libvips would otherwise ignore.
-  - It drops the photo's EXIF, XMP and IPTC data, which often includes GPS coordinates, before encoding.
-  - This only applies to HEIC sources. Other uploads still go through unchanged.
-- **Storage:** originals sit under `sources/<prefix>/<uuid>.heic` and are deleted once their AVIF is made. The hourly raw-media cleanup also deletes any older than 24 hours, which are photos picked and then cancelled, but never one a photo still waits on (its processing hasn't finished). If the original is already gone when processing runs, the preview is processed instead (logged as a warning, which says when its crop was lost).
+- **Where it works:** every photo picker that takes HEIC: the Explorer Card form; every Get Featured step (profile and cover, about photos, country photos, collections); and the admin profile editor.
+- **How it's detected:** from the file's bytes (the HEIF `ftyp` brands), not its MIME type or file name. AVIF shares the container and is left alone.
+- **The conversion:**
+  - **Decoding:** Safari decodes HEIC itself. Other browsers lazy-load `heic-to` (libheif in WebAssembly, LGPL-3.0, about 3 MB, run in a worker), which is only downloaded when someone picks a HEIC.
+  - **Size and quality:** it's capped at 2048 px on the longest side, more than the engine's largest output (1920×1080), and saved at 92%, since this JPEG is what the AVIF is made from.
+  - **Colour:** P3 colours are converted to sRGB. P3 is recognised from the colour profile's primaries, not its name (Apple calls it "Display P3", Samsung "DCI-P3 D65"), and the colour box is found wherever it sits in the file (Samsung puts it at the end).
+  - **Timing:** in Chrome on an M-series Mac, a 12 MP photo takes about 1 s and a 50 MP Samsung photo about 3 s. Slow phones take longer. The picker shows the photo as preparing until it's ready.
 - **Limits:** a HEIC is held to the same 20 MB as other photos.
-- **Where the code lives:**
-  - Browser: `landing/src/lib/heic.ts` and `heic-preview.ts`, with identical copies in `travingat-admin/src/lib/`.
-  - Server: `PresignUploadAPIView` (the `purpose: "source"` branch) and `MediaEngineOptimizeAPIView` in `core/views.py`.
-  - Processing: `ImageProcessor.prepare_source` in the backend, and `MediaAsset.source_key` / `crop`.
+- **Where the code lives:** `landing/src/lib/heic.ts`, `heic-preview.ts` and `use-heic-preparing.ts`, with copies in `travingat-admin/src/lib/` (keep the two in step).
 
-Other photo pickers (country, collection, about and bulk uploads) don't take HEIC yet.
+**Server safety net.** The backend still accepts a HEIC upload itself: presign with `purpose: "source"` puts it under `sources/<prefix>/<uuid>.heic`, and an optimize call with `sourceKey` (and an optional `crop`) makes the AVIF from it (`ImageProcessor.prepare_source`, `MediaAsset.source_key` / `crop`). That path applies the photo's rotation, converts to sRGB and drops EXIF, XMP and IPTC data (often GPS) before encoding. The current apps don't use it. The hourly raw-media cleanup still removes leftover `sources/` files older than 24 hours.
 
 ---
 
 ## 5. Queues and retries
 
-| Queue | Handles | Production worker |
-| :--- | :--- | :--- |
-| `images` | Image processing, remote processing, reprocessing | `travingat-celery-image` (2 processes) |
-| `thumbnails` | Thumbnail generation | `travingat-celery-thumbnail` (2 processes) |
-| `videos` | Video processing | **none** |
-| `maintenance` | Raw cleanup, scans, restore, database backup, storage reconciliation, sandbox cleanup | `travingat-celery-maintenance` |
-| `email` | Sign-in codes (OTP and admin), review emails, "profile submitted", the waitlist confirmation and "Explorer Card is ready", kept apart so a long maintenance job never delays a code | `travingat-celery-email` (2 processes) |
+| Queue         | Handles                                                                                                                                                                             | Production worker                                               | Server |
+| :------------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------- | :----- |
+| `images`      | New uploads: image processing, remote processing, reprocessing                                                                                                                      | `travingat-media-image` (28 processes, 7 CPU)                   | media  |
+| `images-bulk` | Backfill: the 2-hourly unoptimised scan, the nightly thumbnail scan, admin's "retry all", so a rescan never delays a new upload                                                     | `travingat-media-image-bulk` (4 processes, 1 CPU, low priority) | media  |
+| `thumbnails`  | Thumbnail generation                                                                                                                                                                | `travingat-media-thumbnail` (2 processes)                       | media  |
+| `videos`      | Video processing                                                                                                                                                                    | `travingat-media-video`, **not started**                        | media  |
+| `maintenance` | Raw cleanup, scans, restore, stuck-job requeue, database backup, storage reconciliation, sandbox cleanup                                                                            | `travingat-celery-maintenance` (2 processes)                    | main   |
+| `email`       | Sign-in codes (OTP and admin), review emails, "profile submitted", the waitlist confirmation and "Explorer Card is ready", kept apart so a long maintenance job never delays a code | `travingat-celery-email` (2 processes)                          | main   |
 
-**Retries:** up to 3 attempts with exponential backoff. Two cases are not retried:
+Main still has `travingat-celery-image` (reads `images` and `images-bulk`) and `travingat-celery-thumbnail`, at 0 copies while `MEDIA_SERVER=remote`.
+
+**Retries:** up to 3 attempts, after about 30 seconds, 2 minutes and 8 minutes, on the same `MediaJob`. Jobs are acknowledged only once finished (`acks_late`), so a job cut off by a deploy or a crashed server goes back to the queue, and `requeue_stuck_jobs_task` (every 15 minutes) requeues jobs with no progress for an hour, at most twice. Two cases are not retried:
+
 - a corrupt or unreadable source is moved to the recycle bin;
 - a source that is missing from R2 is marked as such.
 
@@ -200,48 +238,46 @@ Other photo pickers (country, collection, about and bulk uploads) don't take HEI
 sequenceDiagram
     autonumber
     participant Trigger as Upload path
-    participant Redis as Redis
-    participant Worker as Celery worker
+    participant Redis as Redis (main)
+    participant Worker as Media worker (media server)
     participant R2 as Cloudflare R2
-    participant DB as PostgreSQL
-    participant WS as WebSocket
+    participant DB as PostgreSQL (main)
     actor Dash as Media Engine dashboard
 
     Trigger->>Redis: queue job
-    Redis->>Worker: worker picks it up
-    Worker->>DB: MediaJob PROCESSING
-    DB-->>WS: broadcast
-    WS-->>Dash: live status
+    Redis->>Worker: worker picks it up over WireGuard
+    Worker->>DB: MediaJob PROCESSING (over WireGuard)
+    Dash->>DB: polls through the API every 3-6 s
     Worker->>R2: download source
     Worker->>Worker: encode (libvips / ffmpeg)
     Worker->>R2: upload optimised + thumbnail
     Worker->>DB: MediaJob SUCCESS, JobLog rows
-    DB-->>WS: broadcast
-    WS-->>Dash: done
+    Dash->>DB: next poll shows it done
 ```
 
 ---
 
-## 6. Reliability and live status
+## 6. Reliability and job status
 
 - **Statuses:** an asset goes `UPLOADING → PROCESSING → DONE | ERROR`; a job goes `PENDING → PROCESSING → SUCCESS | FAILURE | RETRYING`, with an attempt count and a log per job.
 - **Idempotent:** a job checks for an existing variant first, so re-running it never processes the same file twice.
 - **Stale jobs:** jobs stuck in `PROCESSING` for over 30 minutes can be reconciled from the dashboard. They're marked done if the output exists, otherwise failed with a reason.
-- **WebSockets:** the `media_jobs_updates` channel group pushes every job and log change. Connections are allowed only from the internal network or with a signed admin session.
+- **Dashboard refresh:** the devportal dashboard polls the API. In **Live** mode (the default) the stats refresh every 5 s and the queue every 3 s while jobs are processing (6 s otherwise). **Normal** is every 15 s, and **Off** stops refreshing.
+- **WebSocket (unused):** the backend also broadcasts every `MediaJob` and `JobLog` save to the `media_jobs_updates` Channels group, served at `wss://api.travingat.com/ws/media-jobs/` (internal network or a signed admin session only). No app connects to it today: devportal polls instead. Each broadcast goes through Redis, including the ones from the media server.
 
 ---
 
 ## 7. Scheduled jobs
 
-| Job | Schedule | Purpose |
-| :--- | :--- | :--- |
-| Raw media cleanup | hourly | Removes processed raw uploads, and HEIC originals left under `sources/`, older than 24 hours |
-| Unoptimised media scan | every 2 hours | Queues any profile, collection or card photo that isn't AVIF yet |
-| Missing thumbnail scan | nightly, 04:00 | Queues 720px thumbnails for optimised images that lack one. Pages don't wait for it: when a photo's thumbnail is missing, the page shows the full photo and calls `POST /api/request-thumbnail`, which queues that one thumbnail at once (photos in use only, at most once an hour per photo) |
-| Storage reconciliation | nightly, 03:00 | Compares per-user storage counters with R2 (dry run) |
-| Sandbox cleanup | every 5 minutes | Purges legacy Media Portal uploads that still have an expiry; current sandbox uploads are kept permanently |
-| Orphan scan | nightly, 05:00 | Refreshes the cached R2 orphan list (report only) |
-| Database backup | hourly | See [Architecture](/tech-docs/Techstack) |
+| Job                    | Schedule        | Purpose                                                                                                                                                                                                                                                                                       |
+| :--------------------- | :-------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Raw media cleanup      | hourly          | Removes processed raw uploads, and HEIC originals left under `sources/`, older than 24 hours                                                                                                                                                                                                  |
+| Unoptimised media scan | every 2 hours   | Queues any profile, collection or card photo that isn't AVIF yet                                                                                                                                                                                                                              |
+| Missing thumbnail scan | nightly, 04:00  | Queues 720px thumbnails for optimised images that lack one. Pages don't wait for it: when a photo's thumbnail is missing, the page shows the full photo and calls `POST /api/request-thumbnail`, which queues that one thumbnail at once (photos in use only, at most once an hour per photo) |
+| Storage reconciliation | nightly, 03:00  | Compares per-user storage counters with R2 (dry run)                                                                                                                                                                                                                                          |
+| Sandbox cleanup        | every 5 minutes | Purges legacy Media Portal uploads that still have an expiry; current sandbox uploads are kept permanently                                                                                                                                                                                    |
+| Orphan scan            | nightly, 05:00  | Refreshes the cached R2 orphan list (report only)                                                                                                                                                                                                                                             |
+| Database backup        | hourly          | See [Architecture](/tech-docs/Techstack)                                                                                                                                                                                                                                                      |
 
 ---
 
@@ -265,14 +301,14 @@ flowchart LR
 
 ## 9. Package versions (backend)
 
-| Package | Version |
-| :--- | :--- |
-| Django | 4.2.30 |
-| djangorestframework | 3.16.1 |
-| Celery | ≥ 5.3.4 |
-| pyvips | ≥ 2.2.3 |
-| Pillow | ≥ 10.1.0 |
-| blurhash-python | 1.2.2 |
-| channels / channels_redis | 4.3.2 / 4.3.0 |
-| daphne | 4.2.3 |
-| boto3 / django-storages | 1.34.0 / ≥ 1.14.2 |
+| Package                   | Version           |
+| :------------------------ | :---------------- |
+| Django                    | 5.2.20            |
+| djangorestframework       | 3.18.2            |
+| Celery                    | ≥ 5.3.4           |
+| pyvips                    | ≥ 2.2.3           |
+| Pillow                    | ≥ 10.1.0          |
+| blurhash-python           | 1.2.2             |
+| channels / channels_redis | 4.3.2 / 4.3.0     |
+| gunicorn / uvicorn (production server)                    | 23.0.0 / 0.39.0             |
+| boto3 / django-storages   | 1.34.0 / ≥ 1.14.2 |

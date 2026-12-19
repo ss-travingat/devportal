@@ -3,7 +3,7 @@ title: Admin Platform — Operations Dashboard
 description: What the Travingat team does in admin.travingat.com — profile review, Get Featured approvals, the profile editor and sample profiles, waitlist and users, and the recycle bin — and what each action changes.
 category: Architecture
 author: Travingat Engineering
-updatedAt: 2026-12-17
+updatedAt: 2026-12-19
 ---
 
 # Admin Platform — Operations Dashboard
@@ -13,7 +13,7 @@ updatedAt: 2026-12-17
 ```mermaid
 flowchart TD
     Staff["Team member"] -->|emailed code| Admin["admin.travingat.com"]
-    Admin --> API["api.travingat.com"]
+    Admin -->|"WireGuard"| API["Backend API\n(main server)"]
     Staff --> Dev["devportal.travingat.com\nMedia Engine & docs"]
     API -->|on profile save| Reval["Refreshes the public\nprofile page immediately"]
 ```
@@ -149,4 +149,4 @@ Files younger than 24 hours are never listed. Its delete action **permanently re
 | Framework | Next.js 16, React 19, TypeScript, Tailwind CSS 4 |
 | Data | TanStack Query over the backend API |
 | Auth | Emailed 6-digit code → 7-day `admin_session` cookie (behind a Cloudflare Access PIN every 24 hours) issued by the backend (`admins` app) |
-| Hosting | Container on the Contabo VPS; see [Architecture](/tech-docs/Techstack) |
+| Hosting | `travingat-admin` container on the load-test server (since 2026-12-17), served at `admin.travingat.com` through that server's Cloudflare tunnel; it calls the API over WireGuard at `http://10.8.0.1:8000`. See [Servers & Network](/tech-docs/Servers-and-Network) |

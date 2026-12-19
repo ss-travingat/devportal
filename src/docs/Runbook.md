@@ -3,14 +3,14 @@ title: Runbook — Troubleshooting, Restore & Server Migration
 description: Step-by-step procedures for when something is down, for restoring the database from a backup, and for moving one service or the whole stack to another server.
 category: Operations
 author: Travingat Engineering
-updatedAt: 2026-12-17
+updatedAt: 2026-12-19
 ---
 
 # Runbook — Troubleshooting, Restore & Server Migration
 
-Use this page when production is down, when you need to restore the database, or when you're moving services to a new server. How the system fits together is covered in [Architecture](/tech-docs/Techstack).
+Use this page when production is down, when you need to restore the database, or when you're moving services to a new server. How the system fits together is covered in [Architecture](/tech-docs/Techstack) and [Servers & Network](/tech-docs/Servers-and-Network).
 
-> **Rule for every procedure here:** take a fresh database dump *before* you change anything:
+> **Rule for every procedure here:** take a fresh database dump _before_ you change anything:
 >
 > ```bash
 > docker exec travingat-db pg_dump -U travingat_user -Fc travingat_prod > ~/backups/before-<what>-$(date +%F_%H%M).dump && ls -lh ~/backups/ | tail -3
@@ -22,22 +22,26 @@ Use this page when production is down, when you need to restore the database, or
 
 ## 0. Quick reference
 
-| Thing | Where |
-| :--- | :--- |
-| Servers | **Main** (the public app: API, landing, Postgres, Redis, Celery maintenance/email/beat), **media** (photo workers) and **load-test** (admin, Grafana, Prometheus, Loki, Uptime Kuma, CI runners), joined by WireGuard: main `10.8.0.1`, media `10.8.0.2`, load-test `10.8.0.3`. IPs: each repo's `SSH_HOST` / `MEDIA_SSH_HOST` secret (admin's `SSH_HOST` is the load-test server) |
-| SSH | `ssh -i <deploy key> root@<server-ip>` (the same key works on all three) |
-| Code on the servers | Main: `/root/travingat/backend`, `/root/travingat/travingat-landing`. Load-test: `/root/travingat/travingat-admin` (copied by CI with rsync, no git), `/root/travingat/monitoring`. Media: `/root/travingat/backend` (copied by CI) |
-| Env files | `.env.prod` in each repo folder, with master copies `~/.env.backend`, `~/.env.landing` on main and `~/.env.admin` on the load-test server (the deploy restores `.env.prod` from these). Monitoring on the load-test server: `/root/travingat/monitoring/.env` and `metrics-token` (must match `METRICS_TOKEN` in the backend env) |
-| Containers on main | `travingat-backend`, `travingat-db`, `travingat-redis`, `travingat-celery-maintenance`, `travingat-celery-email`, `travingat-celery-beat`, `nginx-proxy`, `travingat-landing`, `travingat-landing-2`, `travingat-landing-3`, the exporters, `travingat-promtail` |
-| Containers on the load-test server | `travingat-admin`, `travingat-grafana`, `travingat-prometheus`, `travingat-loki`, `travingat-uptime-kuma` |
-| Cloudflare tunnels | Main's serves `api.` and `app.travingat.com`; the load-test server's serves `admin.` (`localhost:3000`), `grafana.` (`localhost:3030`) and `status.travingat.com` (`localhost:3002`) |
-| Docker network | `travingat-net` (external; created by the deploy scripts) |
-| Database volume | `postgres_data` (Docker named volume, usually `backend_postgres_data`) |
-| Backups in R2 | bucket `travingat-db-backups`: `backups/hourly/db_backup_travingat_prod_<YYYYMMDD_HHMMSS>.dump` (24 h) and `backups/daily/travingat_prod_<YYYYMMDD>.dump` (30 days) |
-| Manual dumps | `~/backups/` on the server |
-| Health checks | `https://api.travingat.com/api/health`, `https://app.travingat.com/api/health`; admin from the load-test server: `curl http://127.0.0.1:3000/api/health` (the public URL is behind Cloudflare Access) |
-| Redeploy without a code change | GitHub → repo → **Actions → Deploy … → Run workflow** |
-| devportal | Vercel (not on the server) |
+| Thing                              | Where                                                                                                                                                                                                                                                                                                                                                                              |
+| :--------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Servers                            | **Main** (the public app: API, landing, Postgres, Redis, Celery maintenance/email/beat), **media** (photo workers) and **load-test** (admin, Grafana, Prometheus, Loki, Uptime Kuma, CI runners), joined by WireGuard: main `10.8.0.1`, media `10.8.0.2`, load-test `10.8.0.3`. IPs: each repo's `SSH_HOST` / `MEDIA_SSH_HOST` secret (admin's `SSH_HOST` is the load-test server) |
+| SSH                                | `ssh -i <deploy key> root@<server-ip>` (the same key works on all three; password login is off)                                                                                                                                                                                                                                                                                    |
+| WireGuard                          | `wg show` on any server: each lists the other two peers and their last handshake (should be under 2 minutes). From media or load-test: `ping 10.8.0.1`                                                                                                                                                                                                                             |
+| Code on the servers                | Main: `/root/travingat/backend`, `/root/travingat/travingat-landing`. Load-test: `/root/travingat/travingat-admin` (copied by CI with rsync, no git), `/root/travingat/monitoring`. Media: `/root/travingat/backend` (copied by CI)                                                                                                                                                |
+| Env files                          | `.env.prod` in each repo folder, with master copies `~/.env.backend`, `~/.env.landing` on main and `~/.env.admin` on the load-test server (the deploy restores `.env.prod` from these). Monitoring on the load-test server: `/root/travingat/monitoring/.env` and `metrics-token` (must match `METRICS_TOKEN` in the backend env)                                                  |
+| Containers on main                 | `travingat-backend`, `travingat-db`, `travingat-redis`, `travingat-celery-maintenance`, `travingat-celery-email`, `travingat-celery-beat`, `nginx-proxy`, `travingat-landing`, `travingat-landing-2`, `travingat-landing-3`, the exporters, `travingat-promtail`                                                                                                                   |
+| Containers on the media server     | `travingat-media-image`, `travingat-media-image-bulk`, `travingat-media-thumbnail`, `travingat-node-exporter`, `travingat-cadvisor` (`travingat-media-video` not started)                                                                                                                                                                                                          |
+| Containers on the load-test server | `travingat-admin`, `travingat-grafana`, `travingat-prometheus`, `travingat-loki`, `travingat-uptime-kuma`, `travingat-node-exporter`, `travingat-test-db`, `travingat-test-redis` (CI)                                                                                                                                                                                             |
+| Host services                      | Main: `cloudflared`, `wg-quick@wg0`, `travingat-edge-firewall`. Load-test: `cloudflared`, `wg-quick@wg0`, the three `actions.runner.*` runners. Media: `wg-quick@wg0`                                                                                                                                                                                                              |
+| Where photos are processed         | `MEDIA_SERVER` in main's `.env.prod` (and `~/.env.backend`): `remote` = media server only (live), `shared` = both servers                                                                                                                                                                                                                                                          |
+| Cloudflare tunnels                 | Main's serves `api.` and `app.travingat.com`; the load-test server's serves `admin.` (`localhost:3000`), `grafana.` (`localhost:3030`) and `status.travingat.com` (`localhost:3002`)                                                                                                                                                                                               |
+| Docker network                     | `travingat-net` (external; created by the deploy scripts)                                                                                                                                                                                                                                                                                                                          |
+| Database volume                    | `postgres_data` (Docker named volume, usually `backend_postgres_data`)                                                                                                                                                                                                                                                                                                             |
+| Backups in R2                      | bucket `travingat-db-backups`: `backups/hourly/db_backup_travingat_prod_<YYYYMMDD_HHMMSS>.dump` (24 h) and `backups/daily/travingat_prod_<YYYYMMDD>.dump` (30 days)                                                                                                                                                                                                                |
+| Manual dumps                       | `~/backups/` on the server                                                                                                                                                                                                                                                                                                                                                         |
+| Health checks                      | `https://api.travingat.com/api/health`, `https://app.travingat.com/api/health`; admin from the load-test server: `curl http://127.0.0.1:3000/api/health` (the public URL is behind Cloudflare Access)                                                                                                                                                                              |
+| Redeploy without a code change     | GitHub → repo → **Actions → Deploy … → Run workflow**                                                                                                                                                                                                                                                                                                                              |
+| devportal                          | Vercel (not on the server)                                                                                                                                                                                                                                                                                                                                                         |
 
 ---
 
@@ -48,21 +52,22 @@ Use this page when production is down, when you need to restore the database, or
 ```mermaid
 flowchart TD
     S["Site not loading"] --> E{"What do you see?"}
-    E -->|"Cloudflare 521 / 522 / 523\non every subdomain"| A["Server or nginx-proxy is down\n→ 1.2"]
+    E -->|"Cloudflare 1033 or 502\non app. and api."| A["Main server, its tunnel\nor nginx-proxy is down\n→ 1.2"]
+    E -->|"admin., grafana., status. down"| T["Load-test server\nor its tunnel\n→ 1.3"]
     E -->|"502 / 503 on one subdomain"| B["That app's container is down\n→ 1.3"]
     E -->|"Page loads, but data missing,\nerrors, or 500s"| C["Backend, database or Redis\n→ 1.4"]
-    E -->|"Photos not optimising,\nthumbnails missing"| D["Celery workers\n→ 1.5"]
+    E -->|"Photos not optimising,\nthumbnails missing"| D["Media server workers\n→ 1.5, 1.14"]
     E -->|"devportal only"| V["Vercel\n→ 1.8"]
 ```
 
-| Error | Usually means |
-| :--- | :--- |
-| Cloudflare **521** | The server answered but nothing is listening on port 80, so `nginx-proxy` is down |
-| Cloudflare **522 / 523** | Cloudflare can't reach the server at all: it's off, the network is down, or the firewall blocks it |
-| **502 / 503** from nginx | `nginx-proxy` is up, but the container for that hostname isn't running or isn't healthy |
-| **500** | The app is running but hit an error; check its logs |
+| Error                                      | Usually means                                                                                                      |
+| :----------------------------------------- | :----------------------------------------------------------------------------------------------------------------- |
+| Cloudflare **1033**                        | The tunnel has no connection: that server is off, or its `cloudflared` service is stopped                          |
+| Cloudflare **502** (Cloudflare's own page) | The tunnel is up but nothing answers behind it: on main, `nginx-proxy` is down; on load-test, that app's container |
+| **502 / 503** from nginx                   | `nginx-proxy` is up, but the container for that hostname isn't running or isn't healthy                            |
+| **500**                                    | The app is running but hit an error; check its logs                                                                |
 
-### 1.2 Whole site down (521 / 522)
+### 1.2 Whole site down (1033 / 502 on app. and api.)
 
 1. **Can you SSH in?**
    - **No:** open the Contabo control panel and check the VPS is running. If it's stuck, use the VNC console or **Restart**. After a reboot, Docker starts on boot and every container has `restart: unless-stopped` (`nginx-proxy`: `always`), so everything should come back on its own. Wait 2–3 minutes, then go to step 2.
@@ -91,7 +96,7 @@ flowchart TD
    ```bash
    cd /root/travingat/backend && docker compose -f docker-compose.prod.yml up -d
    ```
-5. **Firewall** (522 with the server up): `ufw status` must allow 22, 80 and 443.
+5. **The tunnel** (1033 with the server up): `systemctl status cloudflared`, then `systemctl restart cloudflared`. Its routes are in Cloudflare Zero Trust → Networks → Tunnels and must point at `http://127.0.0.1:80`. Don't open port 80 or add `A` records as a workaround: that bypasses the tunnel and the rate limits.
 
 ### 1.3 One app down (502 / 503 on one subdomain)
 
@@ -117,13 +122,13 @@ docker logs --tail 200 travingat-backend
 docker inspect --format '{{.State.Health.Status}}' travingat-backend travingat-db travingat-redis
 ```
 
-| Log shows | Fix |
-| :--- | :--- |
-| A migration error near `Applying …` | The new code's migration failed. Read the error. Roll back (§1.7) or fix forward; don't edit the database by hand |
+| Log shows                                                | Fix                                                                                                                            |
+| :------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------- |
+| A migration error near `Applying …`                      | The new code's migration failed. Read the error. Roll back (§1.7) or fix forward; don't edit the database by hand              |
 | `could not connect to server` / `travingat-db` unhealthy | `docker logs --tail 100 travingat-db`. Check the disk (§1.2 step 3), then `docker compose -f docker-compose.prod.yml up -d db` |
-| `DB_PASSWORD must be set` / other missing env vars | `.env.prod` is missing or incomplete: `cp ~/.env.backend /root/travingat/backend/.env.prod`, then redeploy |
-| `Error … connecting to redis` | `docker start travingat-redis`, then restart the backend |
-| Repeated `500` on one endpoint | The traceback is in the logs and in Sentry |
+| `DB_PASSWORD must be set` / other missing env vars       | `.env.prod` is missing or incomplete: `cp ~/.env.backend /root/travingat/backend/.env.prod`, then redeploy                     |
+| `Error … connecting to redis`                            | `docker start travingat-redis`, then restart the backend                                                                       |
+| Repeated `500` on one endpoint                           | The traceback is in the logs and in Sentry                                                                                     |
 
 Restart the API only:
 
@@ -134,12 +139,13 @@ docker restart travingat-backend
 ### 1.5 Photos not being optimised
 
 1. **Look at the queue:** open the devportal **Media Engine** dashboard and check for stuck or failed jobs.
-2. **Check the workers:**
+2. **Check the workers on the media server** (`ssh` to it; photo work runs there, not on main):
    ```bash
-   docker ps --filter name=travingat-celery --format 'table {{.Names}}\t{{.Status}}'
-   docker logs --tail 100 travingat-celery-image
-   docker restart travingat-celery-image travingat-celery-thumbnail
+   docker ps --filter name=travingat-media --format 'table {{.Names}}\t{{.Status}}'
+   docker logs --tail 100 travingat-media-image
+   docker restart travingat-media-image travingat-media-image-bulk travingat-media-thumbnail
    ```
+   If the containers are up but idle while jobs wait, check the link to main (§1.14).
 3. **Stuck jobs:** jobs stuck in `PROCESSING` for over 30 minutes can be reconciled from the dashboard.
 4. **Check Redis:**
    ```bash
@@ -210,11 +216,11 @@ Saving in admin calls the landing app's revalidation endpoint. Check:
 docker logs --since 10m travingat-backend 2>&1 | grep -i revalidation
 ```
 
-| Result | Meaning |
-| :--- | :--- |
-| `status 200` | Working |
-| `403` | Cloudflare blocked the request |
-| `401` | `REVALIDATION_SECRET` differs between the backend and landing env files |
+| Result       | Meaning                                                                 |
+| :----------- | :---------------------------------------------------------------------- |
+| `status 200` | Working                                                                 |
+| `403`        | Cloudflare blocked the request                                          |
+| `401`        | `REVALIDATION_SECRET` differs between the backend and landing env files |
 
 Pages also refresh on their own within an hour. The refresh is a Celery task (`revalidate_landing_task`, on the
 maintenance worker, 3 retries): `docker logs --since 30m travingat-celery-maintenance 2>&1 | grep -i revalidation`.
@@ -227,38 +233,38 @@ minutes, so a repeat failure usually means SMTP itself is down (check other emai
 
 Sign-in is a 6-digit code emailed to the admin's address (see [Admin Platform](/tech-docs/Admin-Platform)).
 
-| Symptom | Check |
-| :--- | :--- |
-| No code arrives | The email must belong to an **active** admin account (other addresses get the same message but no email). Codes are sent by the `travingat-celery-email` worker: `docker logs --since 10m travingat-celery-email 2>&1 \| grep send_admin_login_code` (each send logs `succeeded` or an error) |
-| "Too many attempts" | Rate limits per IP and per email; wait for the countdown |
-| Signed out unexpectedly | Sessions end 7 days after sign-in (the Cloudflare PIN is asked every 24 hours), or when a super admin disables the account |
-| Every super admin locked out | On the server: `docker exec travingat-backend python manage.py create_superadmin name@travingat.com` |
-| "Sign-in is briefly unavailable" (503) | Redis is down, so the code limits can't be checked and verify refuses: see 1.4 and `docker ps \| grep redis` |
+| Symptom                                | Check                                                                                                                                                                                                                                                                                         |
+| :------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No code arrives                        | The email must belong to an **active** admin account (other addresses get the same message but no email). Codes are sent by the `travingat-celery-email` worker: `docker logs --since 10m travingat-celery-email 2>&1 \| grep send_admin_login_code` (each send logs `succeeded` or an error) |
+| "Too many attempts"                    | Rate limits per IP and per email; wait for the countdown                                                                                                                                                                                                                                      |
+| Signed out unexpectedly                | Sessions end 7 days after sign-in (the Cloudflare PIN is asked every 24 hours), or when a super admin disables the account                                                                                                                                                                    |
+| Every super admin locked out           | On the server: `docker exec travingat-backend python manage.py create_superadmin name@travingat.com`                                                                                                                                                                                          |
+| "Sign-in is briefly unavailable" (503) | Redis is down, so the code limits can't be checked and verify refuses: see 1.4 and `docker ps \| grep redis`                                                                                                                                                                                  |
 
 ### 1.11 Users don't get sign-in codes or emails
 
 All mail goes out from the `travingat-celery-email` worker through one Gmail account.
 
-| Symptom | Check |
-| :--- | :--- |
-| No emails at all | `docker logs --since 30m travingat-celery-email 2>&1 \| grep -i -E "error\|retry"`. `Daily user sending limit exceeded` means Gmail's daily cap: nothing to do but wait for it to reset (the budget below should warn first) |
-| Waitlist or "card is ready" emails missing, codes fine | The daily budget is at 90%: `docker logs --since 24h travingat-backend 2>&1 \| grep "Email budget"`. On Workspace Gmail raise `EMAIL_DAILY_BUDGET` to 2000 in `.env.prod` |
-| One person gets no waitlist email | At most one per 2 minutes and 3 a day per address; the page still says it was sent |
-| "Too many wrong codes" for one person | 20 wrong codes in a day from one network locks that email there for an hour; it ends on its own |
-| "Account removed. Please contact support." | The account was deleted or disabled in admin (Users page) |
+| Symptom                                                | Check                                                                                                                                                                                                                        |
+| :----------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No emails at all                                       | `docker logs --since 30m travingat-celery-email 2>&1 \| grep -i -E "error\|retry"`. `Daily user sending limit exceeded` means Gmail's daily cap: nothing to do but wait for it to reset (the budget below should warn first) |
+| Waitlist or "card is ready" emails missing, codes fine | The daily budget is at 90%: `docker logs --since 24h travingat-backend 2>&1 \| grep "Email budget"`. On Workspace Gmail raise `EMAIL_DAILY_BUDGET` to 2000 in `.env.prod`                                                    |
+| One person gets no waitlist email                      | At most one per 2 minutes and 3 a day per address; the page still says it was sent                                                                                                                                           |
+| "Too many wrong codes" for one person                  | 20 wrong codes in a day from one network locks that email there for an hour; it ends on its own                                                                                                                              |
+| "Account removed. Please contact support."             | The account was deleted or disabled in admin (Users page)                                                                                                                                                                    |
 
 ### 1.12 People get "Too many requests" (429)
 
 Every API endpoint has a limit (table in [Tech Stack](/tech-docs/Techstack)). Count the refusals by endpoint:
 `docker logs --since 1h travingat-backend 2>&1 | grep '" 429' | grep -o '/api/[^ ?"]*' | sort | uniq -c | sort -rn | head`.
 
-| Symptom | Check |
-| :--- | :--- |
-| Many 429s on one endpoint from many people | The limit is too tight for real use: raise its rate in `DEFAULT_THROTTLE_RATES` (`core/settings.py`) and deploy |
+| Symptom                                              | Check                                                                                                                                                                   |
+| :--------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Many 429s on one endpoint from many people           | The limit is too tight for real use: raise its rate in `DEFAULT_THROTTLE_RATES` (`core/settings.py`) and deploy                                                         |
 | Everyone behind one landing page is limited together | Landing is not forwarding the visitor's address, so all its calls count as one: check the landing server's calls send `CF-Connecting-IP` (`src/lib/visitor-headers.ts`) |
-| A photo upload refused with 413 | The file is over 25 MB; the person must make it smaller |
-| "too_much_content" on a profile save | Over 50 collections, 200 countries or 2,000 photos in all (more than 30 in one country or collection is trimmed, not refused) |
-| A new user can't upload more than a few photos | Users not yet approved for Get Featured get 60 upload URLs a day (`upload_presign_unapproved`) |
+| A photo upload refused with 413                      | The file is over 25 MB; the person must make it smaller                                                                                                                 |
+| "too_much_content" on a profile save                 | Over 50 collections, 200 countries or 2,000 photos in all (more than 30 in one country or collection is trimmed, not refused)                                           |
+| A new user can't upload more than a few photos       | Users not yet approved for Get Featured get 60 upload URLs a day (`upload_presign_unapproved`)                                                                          |
 
 After a deploy that changes limits, watch `/api/auth/me` for a day: every page load calls it, so a wrong limit shows there first.
 
@@ -272,6 +278,26 @@ After a deploy that changes limits, watch `/api/auth/me` for a day: every page l
 
 Check the stored address: `curl -sI <url>` answering 404 means the file is missing from R2. If the address ends in `.jpg`/`.png`/`.webp`, processing replaced it with an `.avif` of the same name: `docker exec travingat-backend python manage.py repair_replaced_originals` lists rows that can point at their `.avif`; add `--apply` to fix them. Rows where both files are gone can't be repaired (photo storage has no backup): the person has to upload those photos again.
 
+### 1.14 Media server or WireGuard down
+
+The public site keeps working: new photos show their uploaded original until they are processed, and their jobs wait in Redis on main.
+
+```mermaid
+flowchart TD
+    S["Photos not processing"] --> P{"ssh to media works?"}
+    P -->|No| C["Contabo panel: restart the media server.\nwg0 and Docker start on boot"]
+    P -->|Yes| W{"ping 10.8.0.1\nfrom media?"}
+    W -->|No| G["WireGuard: wg show,\nsystemctl restart wg-quick@wg0\non media, then on main"]
+    W -->|Yes| K["Workers: docker ps,\ndocker logs travingat-media-image\n→ 1.5"]
+    C --> L{"Back within the hour?"}
+    G --> L
+    L -->|No| R["Fall back to main:\nMEDIA_SERVER=shared, redeploy"]
+    L -->|Yes| OK["Jobs waiting in Redis\nare processed on their own"]
+```
+
+- **WireGuard:** on each server, `wg show` should list both peers with a recent handshake. `systemctl restart wg-quick@wg0` restarts the link. Docker on main and media starts after `wg0`; if Postgres or Redis on main came up before the link did, `docker compose -f docker-compose.prod.yml up -d db redis` re-binds them (ports on `10.8.0.1`).
+- **Fall back to main** if the media server can't come back soon: set `MEDIA_SERVER=shared` in `/root/travingat/backend/.env.prod` **and** `~/.env.backend` on main, then redeploy the backend (Actions → Deploy → Run workflow). Main's own `travingat-celery-image` and `travingat-celery-thumbnail` start and take the queue (about 50 photos a minute). Switch back to `remote` once the media server is healthy.
+- **Admin also uses WireGuard:** if admin says it can't reach the API, run `curl http://10.8.0.1:8000/api/health` on the load-test server.
 
 ---
 
@@ -349,7 +375,13 @@ docker exec travingat-db dropdb -U travingat_user restore_check
 
 ### Step 4: Stop everything that writes, and take a safety dump
 
+The media server's workers write to this database too: stop them first.
+
 ```bash
+# on the media server
+docker stop travingat-media-image travingat-media-image-bulk travingat-media-thumbnail
+
+# on main
 docker stop travingat-backend travingat-celery-image travingat-celery-thumbnail travingat-celery-maintenance travingat-celery-email travingat-celery-beat
 docker exec travingat-db pg_dump -U travingat_user -Fc travingat_prod > ~/backups/before-restore-$(date +%F_%H%M).dump
 ```
@@ -367,9 +399,14 @@ docker exec -i travingat-db pg_restore -U travingat_user -d travingat_prod --cle
 ### Step 6: Start the app and verify
 
 ```bash
-cd /root/travingat/backend && docker compose -f docker-compose.prod.yml up -d
-docker logs --tail 50 travingat-backend          # migrations: "No migrations to apply" or applying newer ones
+cd /root/travingat/backend && bash scripts/deploy_production.sh   # migrates, starts the API, then the workers
 curl -s https://api.travingat.com/api/health
+```
+
+Then start the photo workers on the media server again:
+
+```bash
+docker start travingat-media-image travingat-media-image-bulk travingat-media-thumbnail
 ```
 
 Then check the photos: compare against a census you recorded earlier, if you have one.
@@ -381,7 +418,7 @@ docker exec travingat-backend python manage.py profile_image_census --compare /t
 
 Finally, open a few profiles and an Explorer Card on the site.
 
-> **Older backups and code:** if the backup predates a migration, starting the current code re-runs the newer migrations on it, which is normal. If the backup is *newer* than the code (after a rollback), deploy the matching code first.
+> **Older backups and code:** if the backup predates a migration, starting the current code re-runs the newer migrations on it, which is normal. If the backup is _newer_ than the code (after a rollback), deploy the matching code first.
 
 ---
 
@@ -414,7 +451,7 @@ A backup you have never restored is a guess. Once a month, on your own machine:
 
 ### 3.1 Whole stack to a new server
 
-> Since 2026-12-17 this moves the **main** server only. Admin and monitoring live on the load-test server: skip their lines below (clone, env, start), and afterwards point WireGuard at the new main (the media and load-test servers' `wg0.conf` `Endpoint`, main's `[Peer]` blocks), reinstall `travingat-edge-firewall` (travingat-loadtest repo, `server/firewall/`) and start the exporters and Promtail on the new main.
+> Since 2026-12-17 this moves the **main** server only. Admin and monitoring live on the load-test server: skip their lines below (clone, env, start). The new main also needs, before step 5: WireGuard as `10.8.0.1` (copy `/etc/wireguard/` from the old main, then update the `Endpoint` in the media and load-test servers' `wg0.conf` and their `ufw` rules for UDP 51820), the Docker-after-`wg0` drop-in (`backend/scripts/setup_wireguard.sh` writes it), `travingat-edge-firewall` (travingat-loadtest repo, `server/firewall/`), and afterwards the exporters and Promtail. Stop the media workers during the window (step 3), since they write to the database.
 
 ```mermaid
 flowchart TD
@@ -422,8 +459,8 @@ flowchart TD
     B --> C["3. Maintenance window:\nstop writes on old, final dump"]
     C --> D["4. Restore dump on new"]
     D --> E["5. Start all services on new"]
-    E --> F["6. Test new by IP"]
-    F --> G["7. Switch Cloudflare DNS"]
+    E --> F["6. Test on the new server\n(127.0.0.1)"]
+    F --> G["7. Move the Cloudflare tunnel,\ncheck WireGuard"]
     G --> H["8. Update GitHub secrets"]
     H --> I["9. Watch, then retire old server"]
 ```
@@ -433,7 +470,7 @@ flowchart TD
 ```bash
 apt update && apt upgrade -y && apt install -y curl git ufw
 curl -fsSL https://get.docker.com | sh && systemctl enable --now docker
-ufw allow 22/tcp && ufw allow 80/tcp && ufw allow 443/tcp && ufw enable
+# no web ports: traffic arrives through the Cloudflare tunnel (step 7)
 mkdir -p /root/travingat /root/backups && cd /root/travingat
 git clone https://github.com/ss-travingat/travingat-backend.git backend
 git clone https://github.com/ss-travingat/travingat-landing.git travingat-landing
@@ -452,11 +489,13 @@ cp /root/.env.landing  /root/travingat/travingat-landing/.env.prod
 cp /root/.env.admin    /root/travingat/travingat-admin/.env.prod
 ```
 
-These files hold every secret: database password, R2 keys, email, `REVALIDATION_SECRET`, admin passwords. Never commit them.
+These files hold every secret: database password, Redis password, R2 keys, email, `REVALIDATION_SECRET`, `METRICS_TOKEN`. Never commit them.
 
 **3. Maintenance window: final dump on the old server.**
 
 ```bash
+# on the media server
+docker stop travingat-media-image travingat-media-image-bulk travingat-media-thumbnail
 # on the OLD server
 docker stop travingat-backend travingat-celery-image travingat-celery-thumbnail travingat-celery-maintenance travingat-celery-email travingat-celery-beat
 docker exec travingat-db pg_dump -U travingat_user -Fc travingat_prod > ~/backups/final-move.dump && ls -lh ~/backups/final-move.dump
@@ -488,22 +527,22 @@ cd /root/travingat/travingat-admin    && docker compose -f docker-compose.prod.y
 docker ps --format 'table {{.Names}}\t{{.Status}}'
 ```
 
-**6. Test the new server before switching DNS.** nginx-proxy routes by hostname, so send the hostname yourself:
+**6. Test the new server before switching the tunnel.** nginx-proxy listens on loopback only and routes by hostname, so test from the new server itself:
 
 ```bash
-curl -s -H "Host: api.travingat.com"   http://<new-ip>/api/health
-curl -s -o /dev/null -w "%{http_code}\n" -H "Host: app.travingat.com"   http://<new-ip>/mayaroams
-curl -s -o /dev/null -w "%{http_code}\n" -H "Host: admin.travingat.com" http://<new-ip>/login
+curl -s -H "Host: api.travingat.com"   http://127.0.0.1/api/health
+curl -s -o /dev/null -w "%{http_code}\n" -H "Host: app.travingat.com"   http://127.0.0.1/mayaroams
 docker exec travingat-backend python manage.py profile_image_census --out /tmp/census_new.json
 ```
 
 The census should show the same profile and image counts as on the old server.
 
-**7. Switch DNS.** In Cloudflare, change the **A** records for `api`, `app` and `admin` to the new IP, and keep them **proxied**. Because Cloudflare proxies them, the change takes effect within a minute or two. SSL needs no change: Cloudflare terminates it, in Flexible mode, and talks to the server over port 80.
+**7. Switch the tunnel.** Stop `cloudflared` on the old server (`systemctl disable --now cloudflared`), then install it on the new one with the same tunnel token (`cloudflared service install <token>`, token from Cloudflare Zero Trust → Networks → Tunnels, or `/etc/cloudflared/token` on the old server). `api.` and `app.` follow the tunnel, so no DNS records change, and SSL needs nothing on the server. Then start the media workers again and check `ping 10.8.0.1` from the media and load-test servers.
 
 **8. Update GitHub.** In the `ss-travingat` org secrets, set `SSH_HOST` to the new IP, and update `SSH_KEY` / `SSH_PORT` if they changed. Then run each repo's Deploy workflow once to confirm CI reaches the new server.
 
 **9. Watch, then retire the old server.**
+
 - Watch `docker logs -f travingat-backend` and the [Media Engine](/tech-docs/Media-Engine) dashboard.
 - Check that the next hourly backup appears in R2.
 - Keep the old server **stopped but not deleted** for a few days. Don't restart its backend: it would write to its own, now stale, database.
@@ -512,12 +551,12 @@ The census should show the same profile and image counts as on the old server.
 
 All three server apps share one Docker network and one `nginx-proxy`, so moving one away changes how it is reached.
 
-| Moving | What changes |
-| :--- | :--- |
-| **Landing or admin only** | Run its repo on the new server with its own `nginx-proxy` and `travingat-net` (run the backend's `nginx-proxy` service, or `nginxproxy/nginx-proxy` alone). In its `.env.prod`, change any `BACKEND_URL` / API URL from `http://travingat-backend:8000` (internal) to `https://api.travingat.com`. Point its Cloudflare A record (`app` or `admin`) at the new IP. In that repo's GitHub settings, add a **repository** secret `SSH_HOST` with the new IP; it overrides the org-wide one for that repo only. |
-| **Backend only** | Move the backend stack (backend, db, redis, workers, beat, nginx-proxy) together, using §3.1 steps 1–6 for the backend repo. Point `api` at the new IP. Landing and admin on the old server must then use `https://api.travingat.com` instead of the internal hostname, and the old server keeps its own `nginx-proxy` for them. |
-| **Database only** (for example, to a managed Postgres) | Restore the final dump into the new database (§3.1 steps 3–4). In the backend's `.env.prod`, set `DATABASE_URL=postgres://…`, which takes precedence over the `DB_*` variables. Redeploy. The local `db` container can stay stopped. Check that the hourly backup still works, since it connects with `DB_HOST` / `DB_PORT` / `DB_USER`. |
-| **devportal** | It's on Vercel. To move it, deploy the repo elsewhere with the same env vars (`BACKEND_URL`, `DEVPORTAL_API_TOKEN`) and point the `devportal` DNS record there. |
+| Moving                                                 | What changes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| :----------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Landing or admin only**                              | Run its repo on the new server with its own `nginx-proxy` and `travingat-net` (run the backend's `nginx-proxy` service, or `nginxproxy/nginx-proxy` alone). In its `.env.prod`, change any `BACKEND_URL` / API URL from `http://travingat-backend:8000` (internal) to `https://api.travingat.com`. Run `cloudflared` on the new server and move its hostname (`app` or `admin`) to that tunnel, routed to `http://127.0.0.1:<port>`; no A records. In that repo's GitHub settings, add a **repository** secret `SSH_HOST` with the new IP; it overrides the org-wide one for that repo only. |
+| **Backend only**                                       | Move the backend stack (backend, db, redis, workers, beat, nginx-proxy) together, using §3.1 steps 1–6 for the backend repo. Point `api` at the new IP. Landing and admin on the old server must then use `https://api.travingat.com` instead of the internal hostname, and the old server keeps its own `nginx-proxy` for them.                                                                                                                                                                                                                                                             |
+| **Database only** (for example, to a managed Postgres) | Restore the final dump into the new database (§3.1 steps 3–4). In the backend's `.env.prod`, set `DATABASE_URL=postgres://…`, which takes precedence over the `DB_*` variables. Redeploy. The local `db` container can stay stopped. Check that the hourly backup still works, since it connects with `DB_HOST` / `DB_PORT` / `DB_USER`.                                                                                                                                                                                                                                                     |
+| **devportal**                                          | It's on Vercel. To move it, deploy the repo elsewhere with the same env vars (`BACKEND_URL`, `DEVPORTAL_API_TOKEN`) and point the `devportal` DNS record there.                                                                                                                                                                                                                                                                                                                                                                                                                              |
 
 To compare two databases after a move (table list, row counts per table, sequences), run the parity script. Each server's database listens only on `127.0.0.1:5432`, so reach the other one through an SSH tunnel first, for example `ssh -N -L 15432:127.0.0.1:5432 root@<old-ip>`. Then:
 

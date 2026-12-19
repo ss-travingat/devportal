@@ -3,7 +3,7 @@ title: Data Model — Users, Profiles & Explorer Cards
 description: The PostgreSQL schema behind every person on Travingat — which table owns which field, how profiles and Explorer Cards share one user record, the photo and country rules, and what is safe to delete.
 category: Architecture
 author: Travingat Engineering
-updatedAt: 2026-12-14
+updatedAt: 2026-12-19
 ---
 
 # Data Model — Users, Profiles & Explorer Cards
@@ -191,7 +191,7 @@ erDiagram
         uuid id PK
         uuid user_id FK "nullable"
         string remote_key "R2 object key"
-        string source_key "HEIC original, nullable"
+        string source_key "HEIC original (server safety net), nullable"
         json crop "nullable"
         string status
         string blurhash
@@ -300,7 +300,7 @@ These links are matched by value, so the database does not enforce them:
 
 The admin-made sample profiles hold most of the platform's photos (about 15,000 image rows across 20 profiles). Before any migration that touches profiles:
 
-1. Take a dump on the VPS: `docker exec travingat-db pg_dump -U travingat_user -Fc travingat_prod > ~/backups/<name>.dump`
+1. Take a dump on the main server: `docker exec travingat-db pg_dump -U travingat_user -Fc travingat_prod > ~/backups/<name>.dump`
 2. Record a baseline: `docker exec travingat-backend python manage.py profile_image_census --out /tmp/census.json`
 3. After the deploy, compare: `python manage.py profile_image_census --compare /tmp/census.json`. It exits with an error and lists every missing profile, changed photo list or dropped avatar/cover URL.
 

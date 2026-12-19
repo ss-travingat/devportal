@@ -3,60 +3,53 @@ title: Architecture — Production Infrastructure
 description: How Travingat runs in production — services and domains, the Contabo host and its containers, the database and backups, storage buckets, background jobs, and security settings.
 category: Architecture
 author: Travingat Engineering
-updatedAt: 2026-12-17
+updatedAt: 2026-12-19
 ---
 
 # Architecture — Production Infrastructure
 
-Travingat runs on a single Contabo VPS with Docker, behind Cloudflare. The VPS hosts the Django backend, PostgreSQL, Redis, the Celery workers, and the two customer-facing Next.js apps. The developer portal is the exception: it is hosted on Vercel.
+Travingat runs on three Contabo servers with Docker, behind Cloudflare, joined by a private WireGuard network. **Main** hosts the public app (Django backend, the landing web app, PostgreSQL, Redis and the non-photo Celery workers), the **media server** runs the Media Engine's photo workers, and the **load-test server** runs admin, monitoring and CI. The developer portal is hosted on Vercel.
+
+This page covers the services, data, jobs and security settings. For the servers themselves (Cloudflare tunnels and Access, WireGuard, firewalls, ports, monitoring, deploy flow and failure modes) see **[Servers & Network](/tech-docs/Servers-and-Network)**.
 
 ---
 
 ## 1. System overview
 
 ```mermaid
-flowchart TD
-    User["Browsers"] -->|HTTPS| CF["Cloudflare\nSSL, DDoS protection, Access, WebSockets"]
-    Team["Travingat team"] -->|HTTPS| Vercel["Vercel\ndevportal.travingat.com"]
+flowchart LR
+    User["Browsers"] -->|HTTPS| CF["Cloudflare\nDNS, SSL, DDoS filter,\nAccess, Worker"]
+    Team["Travingat team"] -->|HTTPS| CF
+    CF --> Framer["travingat.com\nFramer"]
+    CF -->|"Access PIN"| Vercel["Vercel\ndevportal"]
 
-    subgraph Main["Main server (Contabo): the public app only"]
-        Nginx["nginx-proxy\nroutes by host name"]
-        Landing["travingat-landing\napp.travingat.com"]
-        Backend["travingat-backend\napi.travingat.com"]
-        DB[("travingat-db\nPostgreSQL 18")]
-        Redis[("travingat-redis\nRedis 7")]
-        Workers["Celery: maintenance, email + beat"]
-
-        Nginx --> Landing
-        Nginx --> Backend
-        Landing -->|internal| Backend
-        Backend --> DB
-        Backend --> Redis
-        Redis --> Workers
-        Workers --> DB
+    subgraph Main["Main server · 10.8.0.1"]
+        Nginx["nginx-proxy"] --> Landing["landing x3\napp."]
+        Nginx --> Backend["backend\napi."]
+        Landing --> Backend
+        Backend --> DB[("Postgres 18")]
+        Backend --> Redis[("Redis 7")]
+        Redis --> Workers["Celery maintenance,\nemail, beat"]
     end
 
-    subgraph Media["Media server: photo processing"]
-        MediaWorkers["Celery: images, images-bulk, thumbnails"]
+    subgraph Media["Media server · 10.8.0.2"]
+        MediaWorkers["Celery photo workers"]
     end
 
-    subgraph Tools["Load-test server: internal tools"]
-        Admin["travingat-admin\nadmin.travingat.com"]
-        Mon["Grafana, Prometheus, Loki,\nUptime Kuma"]
-        CI["GitHub Actions runners"]
+    subgraph Tools["Load-test server · 10.8.0.3"]
+        Admin["admin"]
+        Mon["monitoring, CI"]
     end
 
-    CF -->|tunnel on main| Nginx
-    CF -->|tunnel on load-test| Admin
-    CF -->|tunnel on load-test| Mon
-    Vercel -->|API calls| CF
-    MediaWorkers -->|WireGuard| DB
-    MediaWorkers -->|WireGuard| Redis
-    Admin -->|WireGuard| Backend
-    Mon -->|WireGuard: metrics, logs| Main
-    Backend --> R2[("Cloudflare R2\ntravingat")]
+    CF -->|"tunnel"| Nginx
+    CF -->|"tunnel"| Tools
+    Vercel -->|"api."| CF
+    MediaWorkers <-->|"WireGuard"| Redis
+    MediaWorkers <-->|"WireGuard"| DB
+    Admin -->|"WireGuard"| Backend
+    Backend --> R2[("R2 travingat\ncdn.travingat.com")]
     MediaWorkers --> R2
-    Workers -->|hourly pg_dump| R2B[("Cloudflare R2\ntravingat-db-backups")]
+    Workers -->|"hourly pg_dump"| R2B[("R2 db-backups")]
 ```
 
 `travingat.com` itself is the Framer marketing site. A Cloudflare Worker sends Framer's own routes to Framer and redirects any other path (a username) to `app.travingat.com/<username>`.
@@ -65,15 +58,16 @@ flowchart TD
 
 ## 2. Services and repositories
 
-| Repository | Serves | Hosted on | Stack | Responsibilities |
-| :--- | :--- | :--- | :--- | :--- |
-| `travingat-landing` | `app.travingat.com` | Main server | Next.js 16.4, React 19.2, TypeScript 5.9, Tailwind 4 | Public creator profiles, Explorer Cards, Get Featured application and profile builder |
-| `travingat-admin` | `admin.travingat.com` | Load-test server | Next.js 16.4, React 19.2, TypeScript 5.9, Tailwind 4 | Profile review, Get Featured approvals, profile editor, waitlist, users, recycle bin |
-| `devportal` | `devportal.travingat.com` | Vercel | Next.js 16.4, React 19.3, Tailwind 4, Mermaid 12 | Media Engine dashboards, service-cost tracking, these docs |
-| `backend` | `api.travingat.com` | Main server (photo processing on the media server) | Python 3.11, Django 4.2.30, DRF 3.16, Daphne 4.2, Channels 4.3 | All APIs and business rules, WebSockets, Celery jobs, media processing, backups |
+| Repository          | Serves                    | Hosted on                                          | Stack                                                          | Responsibilities                                                                      |
+| :------------------ | :------------------------ | :------------------------------------------------- | :------------------------------------------------------------- | :------------------------------------------------------------------------------------ |
+| `travingat-landing` | `app.travingat.com`       | Main server                                        | Next.js 16.4, React 19.2, TypeScript 5.9, Tailwind 4           | Public creator profiles, Explorer Cards, Get Featured application and profile builder |
+| `travingat-admin`   | `admin.travingat.com`     | Load-test server                                   | Next.js 16.4, React 19.2, TypeScript 5.9, Tailwind 4           | Profile review, Get Featured approvals, profile editor, waitlist, users, recycle bin  |
+| `devportal`         | `devportal.travingat.com` | Vercel                                             | Next.js 16.4, React 19.3, Tailwind 4, Mermaid 12               | Media Engine dashboards, service-cost tracking, these docs                            |
+| `backend`           | `api.travingat.com`       | Main server (photo processing on the media server) | Python 3.11, Django 5.2.20, DRF 3.18, gunicorn 23 + Uvicorn workers, Channels 4.3 | All APIs and business rules, WebSockets, Celery jobs, media processing, backups       |
 
 **Deploys.** A push to `main` deploys each app:
-- **Backend:** GitHub Actions runs `ruff`, `manage.py check` and the Django test suite (against a throwaway Postgres service), then SSHes to the VPS, resets to `origin/main` and rebuilds the containers. Migrations run when the container starts.
+
+- **Backend:** GitHub Actions (on the runners on the load-test server) runs `ruff`, `manage.py check` and the Django test suite (against a throwaway Postgres service), then SSHes to main, resets to `origin/main` and runs `scripts/deploy_production.sh`: migrations run once in a throwaway `backend-release` container, the new API must turn healthy or it is rolled back to `travingat-backend:previous`, and only then are the workers restarted. A second job, `deploy-media`, then copies the same commit to the media server with rsync and runs `scripts/deploy_media.sh` (only when the repo variable `MEDIA_SERVER_ENABLED=true`).
 - **Landing:** GitHub Actions typechecks and builds, then deploys to the main server.
 - **Admin:** GitHub Actions typechecks and builds, then copies the commit to the load-test server with rsync (that server has no GitHub access) and rebuilds the container there.
 - **Devportal:** Vercel builds and deploys it from GitHub.
@@ -82,42 +76,54 @@ flowchart TD
 
 ## 3. Servers and containers
 
-Three servers since 2026-12-17, joined by WireGuard (main `10.8.0.1`, media `10.8.0.2`, load-test `10.8.0.3`). Main keeps only the public app; internal tools moved off it.
+Three servers since 2026-12-17, joined by a WireGuard full mesh (main `10.8.0.1`, media `10.8.0.2`, load-test `10.8.0.3`). Main keeps only the public app; internal tools moved off it. Diagrams of each server, the network and the firewalls are in [Servers & Network](/tech-docs/Servers-and-Network).
 
 **Main server** (the public app):
 
-| Container | Role | Resource limit |
-| :--- | :--- | :--- |
-| `travingat-backend` | Django API (gunicorn, 6 Uvicorn workers, port 8000); also published on `10.8.0.1:8000` for the load-test server | none set |
-| `travingat-db` | PostgreSQL 18 Alpine, volume `postgres_data`; also on `10.8.0.1:5432` for the media server | 3 CPU, 4096 MB; first in line for CPU |
-| `travingat-redis` | Redis 7: Celery broker, Channels layer, cache. Password, AOF on volume `redis_data`, `maxmemory 1gb` with `noeviction` (writes fail when full, nothing is dropped); also on `10.8.0.1:6379` for the media server | none set; first in line for CPU |
-| `travingat-celery-maintenance` | Worker for the `maintenance` queue, 2 processes | 1 CPU; last in line for CPU |
-| `travingat-celery-email` | Worker for the `email` queue (sign-in codes), 2 processes | 0.5 CPU, 512 MB |
-| `travingat-celery-beat` | Schedules the periodic jobs | none set; last in line for CPU |
-| `nginx-proxy` | Routes `api.` and `app.travingat.com` to containers by `VIRTUAL_HOST`; reached only through the Cloudflare tunnel | none set |
-| `travingat-landing`, `travingat-landing-2`, `travingat-landing-3` | Next.js landing (port 3000), three copies | 1.5 CPU, 1536 MB each |
-| exporters, `travingat-promtail` | node, cAdvisor, Postgres and Redis exporters on `10.8.0.1` (scraped from the load-test server); Promtail ships every container's logs to Loki there | small |
+| Container                                                         | Role                                                                                                                                                                                                             | Resource limit                        |
+| :---------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------ |
+| `travingat-backend`                                               | Django API (gunicorn, 6 Uvicorn workers, port 8000); also published on `10.8.0.1:8000` for the load-test server                                                                                                  | none set                              |
+| `travingat-db`                                                    | PostgreSQL 18 Alpine, volume `postgres_data`; also on `10.8.0.1:5432` for the media server                                                                                                                       | 3 CPU, 4096 MB; first in line for CPU |
+| `travingat-redis`                                                 | Redis 7: Celery broker, Channels layer, cache. Password, AOF on volume `redis_data`, `maxmemory 1gb` with `noeviction` (writes fail when full, nothing is dropped); also on `10.8.0.1:6379` for the media server | none set; first in line for CPU       |
+| `travingat-celery-maintenance`                                    | Worker for the `maintenance` queue, 2 processes                                                                                                                                                                  | 1 CPU; last in line for CPU           |
+| `travingat-celery-email`                                          | Worker for the `email` queue (sign-in codes), 2 processes                                                                                                                                                        | 0.5 CPU, 512 MB                       |
+| `travingat-celery-beat`                                           | Schedules the periodic jobs                                                                                                                                                                                      | none set; last in line for CPU        |
+| `nginx-proxy`                                                     | Routes `api.` and `app.travingat.com` to containers by `VIRTUAL_HOST`; reached only through the Cloudflare tunnel                                                                                                | none set                              |
+| `travingat-landing`, `travingat-landing-2`, `travingat-landing-3` | Next.js landing (port 3000), three copies                                                                                                                                                                        | 1.5 CPU, 1536 MB each                 |
+| exporters, `travingat-promtail`                                   | node, cAdvisor, Postgres and Redis exporters on `10.8.0.1` (scraped from the load-test server); Promtail ships every container's logs to Loki there                                                              | small                                 |
+| `travingat-celery-image`, `travingat-celery-thumbnail`            | Photo workers, kept in the compose file but run at **0** copies (`MEDIA_SERVER=remote`); `MEDIA_SERVER=shared` brings them back if the media server is lost                                                      | 3 CPU, 5 GB / 1 CPU, 1.5 GB           |
+| on the host                                                       | `cloudflared` (tunnel), `wg-quick@wg0`, `travingat-edge-firewall`                                                                                                                                                |                                       |
 
-**Media server:** the `images`, `images-bulk` and `thumbnails` workers (`docker-compose.media.yml`), reaching Postgres and Redis over WireGuard. The image and thumbnail workers on main run at 0 (`MEDIA_SERVER=remote`).
+**Media server** (8 vCPU, 24 GB; `docker-compose.media.yml`, deployed by `scripts/deploy_media.sh`), reaching Postgres and Redis over WireGuard. Every worker is pinned to cores 1–7, leaving core 0 to the system:
+
+| Container                                       | Role                                                                       | Resource limit |
+| :---------------------------------------------- | :------------------------------------------------------------------------- | :------------- |
+| `travingat-media-image`                         | `images` queue (new uploads), 28 processes                                 | 7 CPU, 17 GB   |
+| `travingat-media-image-bulk`                    | `images-bulk` queue (scans and "retry all"), 4 processes, low CPU priority | 1 CPU, 3 GB    |
+| `travingat-media-thumbnail`                     | `thumbnails` queue, 2 processes                                            | 1 CPU, 1 GB    |
+| `travingat-media-video`                         | `videos` queue; defined but **not started** (profile `video`)              | 2 CPU, 4 GB    |
+| `travingat-node-exporter`, `travingat-cadvisor` | Metrics on `10.8.0.2`                                                      | small          |
 
 **Load-test server** (internal tools; renewed 2026-12-17):
 
-| Container | Role |
-| :--- | :--- |
-| `travingat-admin` | Admin dashboard on `127.0.0.1:3000`, calling the API at `http://10.8.0.1:8000` |
+| Container                                                                              | Role                                                                                                                                                                |
+| :------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `travingat-admin`                                                                      | Admin dashboard on `127.0.0.1:3000`, calling the API at `http://10.8.0.1:8000`                                                                                      |
 | `travingat-grafana`, `travingat-prometheus`, `travingat-loki`, `travingat-uptime-kuma` | Monitoring (`backend/monitoring/docker-compose.tools.yml`), Grafana on `127.0.0.1:3030`, Kuma on `127.0.0.1:3002`, Loki also on `10.8.0.3:3100` for main's Promtail |
-| GitHub Actions runners | CI for all repos (label `travingat-ci`), and the load generator during load tests |
+| `travingat-node-exporter`                                                              | This server's CPU and memory (Prometheus job `node-tools`)                                                                                                          |
+| `travingat-test-db`, `travingat-test-redis`                                            | Throwaway Postgres and Redis for CI test runs                                                                                                                       |
+| GitHub Actions runners                                                                 | CI for all repos (label `travingat-ci`, systemd services, not containers), and the load generator during load tests                                                 |
 
 Its own `cloudflared` tunnel serves `admin.`, `grafana.` and `status.travingat.com`. Main's firewall (`travingat-edge-firewall`, chain `TRAVINGAT-TOOLS`) lets this server open only the API and exporter ports on main, never Postgres, Redis or SSH, because it also runs CI jobs.
 
-There is no worker for the `videos` queue in production. That is fine while video upload is disabled in the product, but a `videos` worker must be added before video is switched on.
+No `videos` worker is running in production. That is fine while video upload is disabled in the product, but `travingat-media-video` must be started on the media server before video is switched on.
 
 ---
 
 ## 4. Database and backups
 
-- **Engine:** PostgreSQL 18 (`postgres:18-alpine`), database `travingat_prod`, private to the Docker network.
-- **Connections:** persistent connections (`conn_max_age=600`); queries are wrapped by `django_prometheus` for metrics.
+- **Engine:** PostgreSQL 18 (`postgres:18-alpine`), database `travingat_prod`, on main. Reachable on the Docker network, on main's loopback, and on `10.8.0.1:5432` for the media server's workers only; never from the internet.
+- **Connections:** the API uses psycopg's connection pool (`DB_POOL_MAX_SIZE=10` per API process, 6 processes; `CONN_MAX_AGE` is 0 with the pool). The workers use plain connections. `max_connections` is 150, which leaves room for the media server's 34 worker slots. Queries are wrapped by `django_prometheus` for metrics.
 - **Schema:** see [Data Model](/tech-docs/Data-Model) for users, profiles and cards, and [Media Engine](/tech-docs/Media-Engine) for media tables.
 
 ```mermaid
@@ -131,7 +137,7 @@ flowchart LR
 - **Hourly backup:** `core.celery.backup_db_to_r2_task` runs `pg_dump -Fc` and uploads it to the `travingat-db-backups` R2 bucket. It retries 3 times on failure.
 - **Retention:** hourly snapshots are kept for 24 hours, and one snapshot per day is promoted and kept for 30 days.
 - **Not encrypted:** the files are plain `pg_dump` archives, protected by the bucket being private. Restoring one is covered in the [Runbook](/tech-docs/Runbook).
-- **Before risky changes:** take a manual dump on the VPS as well:
+- **Before risky changes:** take a manual dump on the main server as well:
   ```bash
   docker exec travingat-db pg_dump -U travingat_user -Fc travingat_prod > ~/backups/<name>.dump
   ```
@@ -140,11 +146,11 @@ flowchart LR
 
 ## 5. Storage buckets
 
-| Bucket | Contents | Access |
-| :--- | :--- | :--- |
-| `travingat` | All production photos: avatars, covers, country and collection photos, card photos, optimised variants | Public through `cdn.travingat.com` |
-| `travingat-assets` | Uploads made in the devportal Media Portal sandbox | Kept permanently; the 5-minute cleanup only purges legacy uploads that still have an expiry |
-| `travingat-db-backups` | Database snapshots | Private |
+| Bucket                 | Contents                                                                                               | Access                                                                                      |
+| :--------------------- | :----------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------ |
+| `travingat`            | All production photos: avatars, covers, country and collection photos, card photos, optimised variants | Public through `cdn.travingat.com`                                                          |
+| `travingat-assets`     | Uploads made in the devportal Media Portal sandbox                                                     | Kept permanently; the 5-minute cleanup only purges legacy uploads that still have an expiry |
+| `travingat-db-backups` | Database snapshots                                                                                     | Private                                                                                     |
 
 Browsers upload straight to R2 with presigned URLs, so files never pass through the web servers. See [Media Engine](/tech-docs/Media-Engine) for what happens next.
 
@@ -152,43 +158,46 @@ Browsers upload straight to R2 with presigned URLs, so files never pass through 
 
 ## 6. Scheduled jobs
 
-| Job | Schedule | Purpose |
-| :--- | :--- | :--- |
-| `cleanup_raw_media_task` | hourly | Deletes raw uploads older than 24 hours once processed |
-| `backup_db_to_r2_task` | hourly | Database backup (above) |
-| `scan_unoptimized_media_task` | every 2 hours | Finds profile and card photos not yet optimised and queues them |
-| `scan_missing_thumbnails_task` | nightly, 04:00 | Queues 720p thumbnails that are missing |
-| `devportal.reconcile_user_storage` | nightly, 03:00 | Checks per-user storage counters against R2 (dry run) |
-| `devportal.cleanup_expired_images` | every 5 minutes | Purges legacy sandbox uploads past their expiry |
-| `scan_orphans_task` | nightly, 05:00 | Scans R2 for unreferenced files and caches the result for the Orphans tab (report only, deletes nothing) |
-| `purge_recycle_bin_task` | nightly, 02:00 | Permanently deletes users, profiles and waitlist entries in the recycle bin for more than 30 days |
-| `purge_stale_sessions_task` | nightly, 02:30 | Deletes creator sign-in sessions unused for 14 days (they no longer sign anyone in anyway) |
+| Job                                | Schedule        | Purpose                                                                                                  |
+| :--------------------------------- | :-------------- | :------------------------------------------------------------------------------------------------------- |
+| `cleanup_raw_media_task`           | hourly          | Deletes raw uploads older than 24 hours once processed                                                   |
+| `backup_db_to_r2_task`             | hourly          | Database backup (above)                                                                                  |
+| `scan_unoptimized_media_task`      | every 2 hours   | Finds profile and card photos not yet optimised and queues them                                          |
+| `scan_missing_thumbnails_task`     | nightly, 04:00  | Queues 720p thumbnails that are missing                                                                  |
+| `devportal.reconcile_user_storage` | nightly, 03:00  | Checks per-user storage counters against R2 (dry run)                                                    |
+| `devportal.cleanup_expired_images` | every 5 minutes | Purges legacy sandbox uploads past their expiry                                                          |
+| `scan_orphans_task`                | nightly, 05:00  | Scans R2 for unreferenced files and caches the result for the Orphans tab (report only, deletes nothing) |
+| `purge_recycle_bin_task`           | nightly, 02:00  | Permanently deletes users, profiles and waitlist entries in the recycle bin for more than 30 days        |
+| `purge_stale_sessions_task`        | nightly, 02:30  | Deletes creator sign-in sessions unused for 14 days (they no longer sign anyone in anyway)               |
 
 ---
 
 ## 7. Security and networking
 
 **Edge**
-- Cloudflare terminates SSL for every `*.travingat.com` host and passes WebSockets through on `api.travingat.com`.
-- Only port 80 is open on the VPS. PostgreSQL (5432), Redis (6379) and the API (8000) are reachable only inside `travingat-net`.
+
+- Cloudflare terminates SSL for every `*.travingat.com` host and passes WebSockets through on `api.travingat.com` (the Media Engine socket, which no app uses today).
+- No web port is open to the internet on any server: traffic arrives through Cloudflare tunnels, and nginx-proxy listens on main's loopback only. `travingat-edge-firewall` on main also drops direct connections to port 80. PostgreSQL (5432), Redis (6379) and the API (8000) are reachable inside `travingat-net` and over WireGuard (Postgres and Redis for the media server, the API for the load-test server), never from the internet. Media and load-test run `ufw`, allowing only SSH and WireGuard. See [Servers & Network](/tech-docs/Servers-and-Network).
 - Cloudflare blocks requests that use default scripting User-Agents (for example `Python-urllib`). Server-to-server calls must send their own User-Agent. The backend's landing revalidation call does.
 
 **Cookies and sessions**
+
 - Creator login: one-time email code, then JWT `access_token` (24 hours) and `refresh_token` (14 days) cookies (`HttpOnly`, `SameSite=Lax`), both tied to one server-side session per device. Each refresh starts a new 14 days, so someone who visits at least every two weeks stays signed in. When the access cookie has lapsed, the next API call signs in from the refresh cookie and gets new cookies (backend `users/authentication.py`); a page render does the same through landing's proxy (`src/lib/session-refresh.ts`). Signing out, disabling the account or 14 days unused ends the session and refreshing with it.
 - The waitlist sign-up and the code request carry a Cloudflare Turnstile token when `NEXT_PUBLIC_TURNSTILE_SITE_KEY` is set (most people see nothing; the checkbox only appears when Cloudflare asks). The API checks it when `TURNSTILE_SECRET` is set and only refuses with `TURNSTILE_ENFORCE=true`.
 - Which account a link continues as is one rule across the product (landing `src/lib/auth-session.ts`):
 
-  | Scenario | Behaviour |
-  | :--- | :--- |
-  | Generic button (marketing site, "Create explorer card"), nobody signed in | Ask for the email, verify with a one-time code |
-  | Generic button, someone signed in | Continue as them; the Explorer Card create and edit screens show **Not you?** next to the email |
-  | Link emailed to one person, nobody signed in | A valid link signs that email in by itself (one use); otherwise a code |
-  | Link emailed to one person, that email signed in | Continue; the link is left unused |
-  | Link emailed to one person, a different email signed in | That session is ended on the server and every copy of its cookies expired, then as above. A Get Featured link asks the invited email for a code instead (the link stays unused) |
-  | **Not you?** | Ends the session (`POST /auth/signout` on the landing app) and goes to `travingat.com/explorer-card` to start again |
-  | Link used, expired or unknown | Signed out; the link's email verifies with a code, prefilled (unknown link: plain sign-in) |
+  | Scenario                                                                  | Behaviour                                                                                                                                                                       |
+  | :------------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+  | Generic button (marketing site, "Create explorer card"), nobody signed in | Ask for the email, verify with a one-time code                                                                                                                                  |
+  | Generic button, someone signed in                                         | Continue as them; the Explorer Card create and edit screens show **Not you?** next to the email                                                                                 |
+  | Link emailed to one person, nobody signed in                              | A valid link signs that email in by itself (one use); otherwise a code                                                                                                          |
+  | Link emailed to one person, that email signed in                          | Continue; the link is left unused                                                                                                                                               |
+  | Link emailed to one person, a different email signed in                   | That session is ended on the server and every copy of its cookies expired, then as above. A Get Featured link asks the invited email for a code instead (the link stays unused) |
+  | **Not you?**                                                              | Ends the session (`POST /auth/signout` on the landing app) and goes to `travingat.com/explorer-card` to start again                                                             |
+  | Link used, expired or unknown                                             | Signed out; the link's email verifies with a code, prefilled (unknown link: plain sign-in)                                                                                      |
 
   The person-specific links are the waitlist "Confirm my spot" link (`/waitlist/confirm`, which only ever ends a different account's session and never signs anyone in: confirming a spot is not a login) and every sign-in link the backend issues with `users/magic_links.issue_magic_link` (`/auth/link?token=…`): the Get Featured approval email, "changes requested", "Your Explorer Card is Ready" (**Edit** and **Apply to get featured**), **Create your explorer card** in the welcome and "profile submitted" emails, and **Apply Again** in "application not selected". Any email button that opens a page about the recipient's own account uses one of these; only buttons to public pages (a published card or profile) are plain links. "Create your explorer card" still ends on `travingat.com/explorer-card`, now signed in as the recipient, so that page's button continues as them. Sending a newer link of the same purpose marks older ones used (not deleted), so an older email's button still asks its own address for a code. Each token (`MagicLinkToken`) has a `purpose` that picks the destination from a fixed list in the landing app, so a link never carries its own redirect. Older approval emails link to `/get-featured/auth`, which runs the same handler. Pages never decide this themselves: a page can't set cookies, so the link's route handler has already made the session the right one by the time a page reads it.
+
 - Admin and devportal login: a 6-digit code emailed to an active admin account (backend `admins` app; no passwords), then an `admin_session` cookie (`HttpOnly`, `SameSite=Lax`, 7 days; Cloudflare Access in front of admin and devportal asks for its own PIN every 24 hours). The cookie holds a random token matched against a server-side session, so signing out or disabling the account ends it at once. Super admins are only created with `manage.py create_superadmin`.
 - Django's own session and CSRF cookies: `SameSite=Strict`, `Secure` in production.
 
@@ -200,29 +209,29 @@ Browsers upload straight to R2 with presigned URLs, so files never pass through 
 
 **Rate limits (per DRF throttle)**
 
-| Throttle | Limit |
-| :--- | :--- |
-| Admin sign-in code request | 20 / hour per IP, 10 / hour per email |
-| Admin sign-in code verify | 30 / hour per IP, 20 / hour per email (and 5 wrong tries per code) |
-| OTP request | 30 / hour per IP, 5 / hour per email (a warning goes to Sentry at 300 codes an hour site-wide) |
-| OTP verify | 60 / hour per IP, 20 / hour per email, 5 wrong tries per code, and 20 wrong codes a day per email and network (then locked for an hour) |
-| Get Featured status check | 60 / hour per IP |
-| Waitlist sign-up | 40 / hour per IP |
-| Email links (`verify-magic-link`, `magic-link-info`, `waitlist/confirm`, `waitlist/confirm-info`) | 30 / minute per IP |
-| Username check (`check-handle`) | 120 / minute per IP |
-| Profile list | 60 / minute per IP |
-| Public profile read | 120 / minute per IP (landing's own cached fetches are not counted) |
-| Profile save (`POST`, `PUT`, `PATCH`; the Get Featured builder autosaves with `POST`) | 60 / minute per user |
-| Get Featured application | 5 / hour per user |
-| `attach-dimensions`, `heal-image` | 60 / minute per IP |
-| Link check (`check-link`, the Get Featured form and admin's featured requests; moved from the Next apps to Django on 2026-12-14) | 20 / minute per user or admin |
-| Explorer Card create | 300 / hour per IP, 60 / hour per email |
-| Explorer Card read | 60 / minute per IP |
-| Explorer Card update | 30 / minute per user |
-| Upload presign | 2,500 / hour per user; 60 / day for a user not yet approved for Get Featured; 5,000 / hour per admin account |
-| Media Engine optimize | 1,000 / hour per user; 5,000 / hour per admin account |
-| Everything else (backstop) | 300 / minute per IP signed out, 600 / minute per user or admin; never counts health checks, `/metrics`, devportal's server token, or our own containers' calls |
-| Waitlist confirmation email | 1 per 2 minutes and 3 a day per address (the sign-up still succeeds) |
+| Throttle                                                                                                                         | Limit                                                                                                                                                          |
+| :------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Admin sign-in code request                                                                                                       | 20 / hour per IP, 10 / hour per email                                                                                                                          |
+| Admin sign-in code verify                                                                                                        | 30 / hour per IP, 20 / hour per email (and 5 wrong tries per code)                                                                                             |
+| OTP request                                                                                                                      | 30 / hour per IP, 5 / hour per email (a warning goes to Sentry at 300 codes an hour site-wide)                                                                 |
+| OTP verify                                                                                                                       | 60 / hour per IP, 20 / hour per email, 5 wrong tries per code, and 20 wrong codes a day per email and network (then locked for an hour)                        |
+| Get Featured status check                                                                                                        | 60 / hour per IP                                                                                                                                               |
+| Waitlist sign-up                                                                                                                 | 40 / hour per IP                                                                                                                                               |
+| Email links (`verify-magic-link`, `magic-link-info`, `waitlist/confirm`, `waitlist/confirm-info`)                                | 30 / minute per IP                                                                                                                                             |
+| Username check (`check-handle`)                                                                                                  | 120 / minute per IP                                                                                                                                            |
+| Profile list                                                                                                                     | 60 / minute per IP                                                                                                                                             |
+| Public profile read                                                                                                              | 120 / minute per IP (landing's own cached fetches are not counted)                                                                                             |
+| Profile save (`POST`, `PUT`, `PATCH`; the Get Featured builder autosaves with `POST`)                                            | 60 / minute per user                                                                                                                                           |
+| Get Featured application                                                                                                         | 5 / hour per user                                                                                                                                              |
+| `attach-dimensions`, `heal-image`                                                                                                | 60 / minute per IP                                                                                                                                             |
+| Link check (`check-link`, the Get Featured form and admin's featured requests; moved from the Next apps to Django on 2026-12-14) | 20 / minute per user or admin                                                                                                                                  |
+| Explorer Card create                                                                                                             | 300 / hour per IP, 60 / hour per email                                                                                                                         |
+| Explorer Card read                                                                                                               | 60 / minute per IP                                                                                                                                             |
+| Explorer Card update                                                                                                             | 30 / minute per user                                                                                                                                           |
+| Upload presign                                                                                                                   | 2,500 / hour per user; 60 / day for a user not yet approved for Get Featured; 5,000 / hour per admin account                                                   |
+| Media Engine optimize                                                                                                            | 1,000 / hour per user; 5,000 / hour per admin account                                                                                                          |
+| Everything else (backstop)                                                                                                       | 300 / minute per IP signed out, 600 / minute per user or admin; never counts health checks, `/metrics`, devportal's server token, or our own containers' calls |
+| Waitlist confirmation email                                                                                                      | 1 per 2 minutes and 3 a day per address (the sign-up still succeeds)                                                                                           |
 
 The place search and location detection (`/api/locations/search`, `/api/locations/detect`) run in the landing and admin apps, not Django: 30 and 10 lookups a minute per visitor (in memory, per copy of the app), queries over 100 characters ignored, and answers from Photon and Nominatim cached for a day (by lower-cased query, and by coordinates rounded to about 1 km); a 429 from Photon is never retried.
 
@@ -258,6 +267,7 @@ first one: the email budget at 70% and at 90%, 300 sign-in codes in an hour, and
 wrong codes. They carry counts only, never the email address.
 
 **Observability**
+
 - JSON logs carry a request ID (`X-Request-ID`) from `RequestIDMiddleware`.
 - Prometheus metrics are at `/metrics` (token-protected), and the health check is at `/api/health`.
 - Sentry captures exceptions from both web requests and Celery tasks.
