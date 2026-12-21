@@ -19,6 +19,16 @@ export type AutoRenewal = 'On' | 'Off' | 'N/A';
 
 export type ResponsiblePerson = 'Ravi' | 'Deva' | 'Vishnu' | '';
 
+/** What a pay-as-you-go service has charged so far this billing period, from the vendor's API. */
+export interface LiveCost {
+  amount: string;
+  currency: string;
+  periodStart: string;   // YYYY-MM-DD, or '' when there was no usage
+  fetchedAt: string;     // ISO time of the last successful refresh
+  error: string;         // why the latest refresh failed, else ''
+  services: { family: string; name: string; unit: string; quantity: number; cost: string }[];
+}
+
 export interface Subscription {
   id: string;
   vendor: string;        // Service name (Cloudflare, GitHub, etc.)
@@ -43,8 +53,9 @@ export interface Subscription {
   endDate?: string;
   vendorUrl?: string;    // Dashboard URL
   notes?: string;
+  liveCost?: LiveCost | null; // read-only, Cloudflare only
   createdAt: string;
   updatedAt: string;
 }
 
-export type SubscriptionFormData = Omit<Subscription, 'id' | 'createdAt' | 'updatedAt'>;
+export type SubscriptionFormData = Omit<Subscription, 'id' | 'liveCost' | 'createdAt' | 'updatedAt'>;

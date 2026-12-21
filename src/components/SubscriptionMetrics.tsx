@@ -3,7 +3,7 @@
 import React from 'react';
 import { Subscription } from '@/types/subscription';
 import { CreditCard, CalendarClock, TrendingUp, Layers, AlertTriangle } from 'lucide-react';
-import { estimatedMonthlyUSD } from '@/lib/spend';
+import { estimatedMonthlyUSD, isFreeSubscription } from '@/lib/spend';
 
 interface SubscriptionMetricsProps {
   subscriptions: Subscription[];
@@ -33,8 +33,8 @@ function formatTotal(usdAmount: number, currency: 'USD' | 'INR', usdToInr: numbe
 
 export default function SubscriptionMetrics({ subscriptions, currency, usdToInr }: SubscriptionMetricsProps) {
   const activeSubs = subscriptions.filter((s) => s.status === 'Active');
-  const freeSubs = activeSubs.filter((s) => Boolean(s.isFree || s.billingFrequency === 'Free' || Number(s.amount) === 0));
-  const paidSubs = activeSubs.filter((s) => !Boolean(s.isFree || s.billingFrequency === 'Free' || Number(s.amount) === 0));
+  const freeSubs = activeSubs.filter(isFreeSubscription);
+  const paidSubs = activeSubs.filter((s) => !isFreeSubscription(s));
 
   const computedMonthlyUSD = estimatedMonthlyUSD(subscriptions, usdToInr);
   const rateAvailable = canComputeTotal(paidSubs, currency, usdToInr) && computedMonthlyUSD !== null;

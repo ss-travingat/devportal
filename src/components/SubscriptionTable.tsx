@@ -3,6 +3,7 @@
 import React, { useState, useMemo } from 'react';
 import { Search, Filter, Edit2, Trash2, Eye, ExternalLink, Calendar, Plus } from 'lucide-react';
 import { Subscription } from '@/types/subscription';
+import { isFreeSubscription } from '@/lib/spend';
 
 interface SubscriptionTableProps {
   subscriptions: Subscription[];
@@ -23,6 +24,27 @@ function statusClass(status: string): string {
     default:
       return 'border-zinc-700 bg-zinc-800 text-white/60';
   }
+}
+
+function Amount({ item }: { item: Subscription }) {
+  if (item.liveCost) {
+    return (
+      <>
+        <span className="text-white">{item.liveCost.currency} {item.liveCost.amount}</span>
+        <span className={`block text-[10px] font-sans mt-0.5 ${item.liveCost.error ? 'text-amber-400' : 'text-white/40'}`}>
+          {item.liveCost.error ? 'may be out of date' : 'so far this period'}
+        </span>
+      </>
+    );
+  }
+  if (isFreeSubscription(item)) {
+    return (
+      <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+        Free
+      </span>
+    );
+  }
+  return <span className="text-white">{item.currency} {Number(item.amount).toFixed(2)}</span>;
 }
 
 export default function SubscriptionTable({
@@ -55,7 +77,7 @@ export default function SubscriptionTable({
         emailText.includes(query);
 
       const matchStatus = statusFilter === 'ALL' || sub.status === statusFilter;
-      const isFree = Boolean(sub.isFree || sub.billingFrequency === 'Free' || Number(sub.amount) === 0);
+      const isFree = isFreeSubscription(sub);
       const matchTier =
         tierFilter === 'ALL' ||
         (tierFilter === 'PAID' && !isFree) ||
@@ -153,7 +175,7 @@ export default function SubscriptionTable({
           </div>
         ) : (
           filtered.map((item) => {
-            const isFree = item.isFree || item.billingFrequency === 'Free' || Number(item.amount) === 0;
+            const isFree = isFreeSubscription(item);
             const responsible = item.responsiblePerson || item.owner;
             return (
               <div
@@ -201,13 +223,7 @@ export default function SubscriptionTable({
                   <div>
                     <dt className="text-[10px] uppercase tracking-wider text-white/30">Amount</dt>
                     <dd className="mt-0.5 font-mono">
-                      {isFree ? (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                          Free
-                        </span>
-                      ) : (
-                        <span className="text-white">{item.currency} {Number(item.amount).toFixed(2)}</span>
-                      )}
+                      <Amount item={item} />
                     </dd>
                   </div>
                   <div>
@@ -294,7 +310,7 @@ export default function SubscriptionTable({
               </tr>
             ) : (
               filtered.map((item) => {
-                const isFree = item.isFree || item.billingFrequency === 'Free' || Number(item.amount) === 0;
+                const isFree = isFreeSubscription(item);
                 return (
                 <tr
                   key={item.id}
@@ -327,13 +343,7 @@ export default function SubscriptionTable({
 
                   {/* Amount */}
                   <td className="px-4 py-3.5 font-mono text-[12px]">
-                    {isFree ? (
-                      <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                        Free
-                      </span>
-                    ) : (
-                      <span className="text-white">{item.currency} {Number(item.amount).toFixed(2)}</span>
-                    )}
+                    <Amount item={item} />
                   </td>
 
                   {/* Next Billing */}

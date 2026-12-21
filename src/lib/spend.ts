@@ -1,6 +1,7 @@
 import { Subscription } from '@/types/subscription';
 
 export function isFreeSubscription(s: Subscription): boolean {
+  if (s.liveCost) return Number(s.liveCost.amount) === 0;
   return Boolean(s.isFree || s.billingFrequency === 'Free' || Number(s.amount) === 0);
 }
 
@@ -35,9 +36,11 @@ function monthlyFactor(freq: Subscription['billingFrequency']): number {
 export function estimatedMonthlyUSD(subs: Subscription[], usdToInr: number | null): number | null {
   let total = 0;
   for (const s of paidActiveSubscriptions(subs)) {
-    const usd = toUSD(parseFloat(s.amount) || 0, s.currency, usdToInr);
+    // Pay-as-you-go: what this billing period has cost so far, not a forecast.
+    const { amount, currency } = s.liveCost ?? s;
+    const usd = toUSD(parseFloat(amount) || 0, currency, usdToInr);
     if (usd === null) return null;
-    total += usd * monthlyFactor(s.billingFrequency);
+    total += usd * (s.liveCost ? 1 : monthlyFactor(s.billingFrequency));
   }
   return total;
 }

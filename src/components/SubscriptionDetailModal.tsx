@@ -3,6 +3,7 @@
 import React, { useEffect } from 'react';
 import { X, ExternalLink, Calendar, User, Mail, Edit2, RefreshCw, Tag } from 'lucide-react';
 import { Subscription } from '@/types/subscription';
+import { isFreeSubscription } from '@/lib/spend';
 
 interface SubscriptionDetailModalProps {
   subscription: Subscription | null;
@@ -30,7 +31,8 @@ export default function SubscriptionDetailModal({ subscription, isOpen, onClose,
 
   if (!isOpen || !subscription) return null;
 
-  const isFree = Boolean(subscription.isFree || subscription.billingFrequency === 'Free' || Number(subscription.amount) === 0);
+  const isFree = isFreeSubscription(subscription);
+  const live = subscription.liveCost;
 
   return (
     <div
@@ -75,7 +77,9 @@ export default function SubscriptionDetailModal({ subscription, isOpen, onClose,
           <div className="grid grid-cols-3 gap-3">
             <div className="p-3 bg-zinc-900/50 border border-zinc-800/60 rounded-lg">
               <p className="text-[10px] uppercase tracking-wider text-white/30 mb-1">Amount</p>
-              {isFree ? (
+              {live ? (
+                <p className="text-[15px] font-bold text-white font-mono">{live.currency} {live.amount}</p>
+              ) : isFree ? (
                 <p className="text-[15px] font-bold text-emerald-400">Free</p>
               ) : (
                 <p className="text-[15px] font-bold text-white font-mono">{subscription.currency} {Number(subscription.amount).toFixed(2)}</p>
@@ -83,7 +87,7 @@ export default function SubscriptionDetailModal({ subscription, isOpen, onClose,
             </div>
             <div className="p-3 bg-zinc-900/50 border border-zinc-800/60 rounded-lg">
               <p className="text-[10px] uppercase tracking-wider text-white/30 mb-1">Frequency</p>
-              <p className="text-[15px] font-bold text-white">{isFree ? 'Free' : subscription.billingFrequency}</p>
+              <p className="text-[15px] font-bold text-white">{live ? 'Usage-based' : isFree ? 'Free' : subscription.billingFrequency}</p>
             </div>
             <div className="p-3 bg-zinc-900/50 border border-zinc-800/60 rounded-lg">
               <p className="text-[10px] uppercase tracking-wider text-white/30 mb-1">Auto-renewal</p>
@@ -145,6 +149,45 @@ export default function SubscriptionDetailModal({ subscription, isOpen, onClose,
               </div>
             )}
           </div>
+
+          {/* Live cost, from the vendor's billing API */}
+          {live && (
+            <div>
+              <p className="text-[10px] uppercase tracking-wider text-white/30 mb-2">
+                Cost so far this billing period{live.periodStart && ` (since ${live.periodStart})`}
+              </p>
+              <div className="border border-zinc-800/60 rounded-lg overflow-x-auto">
+                {live.services.length === 0 ? (
+                  <p className="p-3 text-[12px] text-white/50">No usage charged yet.</p>
+                ) : (
+                  <table className="w-full text-[12px]">
+                    <thead className="bg-zinc-900/50 text-[10px] uppercase tracking-wider text-white/30">
+                      <tr>
+                        <th className="px-3 py-2 text-left font-medium">Product</th>
+                        <th className="px-3 py-2 text-right font-medium">Usage</th>
+                        <th className="px-3 py-2 text-right font-medium">Cost</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-zinc-800/60">
+                      {live.services.map((s) => (
+                        <tr key={`${s.family}|${s.name}|${s.unit}`}>
+                          <td className="px-3 py-2 text-white">{s.name}</td>
+                          <td className="px-3 py-2 text-right text-white/50 font-mono">
+                            {s.quantity.toLocaleString('en-US', { maximumFractionDigits: 2 })} {s.unit}
+                          </td>
+                          <td className="px-3 py-2 text-right text-white font-mono">{live.currency} {Number(s.cost).toFixed(2)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+              <p className="text-[11px] text-white/40 mt-2">
+                Updated {new Date(live.fetchedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' })} IST. Usage charges only, fixed plans are not included.
+              </p>
+              {live.error && <p className="text-[11px] text-amber-400 mt-1">Last refresh failed: {live.error}</p>}
+            </div>
+          )}
 
           {/* Notes */}
           {subscription.notes && (
