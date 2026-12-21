@@ -1,7 +1,7 @@
 'use client';
 
 import React, { Fragment, useState, useMemo } from 'react';
-import { Search, Filter, Edit2, Trash2, Eye, ExternalLink, Calendar, Plus } from 'lucide-react';
+import { Search, Filter, Edit2, Trash2, Eye, ExternalLink, Calendar, Plus, ChevronRight, Tags } from 'lucide-react';
 import { Subscription } from '@/types/subscription';
 import { isFreeSubscription, pricingTier } from '@/lib/spend';
 import { productCost } from '@/lib/products';
@@ -31,12 +31,20 @@ function statusClass(status: string): string {
 const FREEMIUM_BADGE =
   'inline-flex items-center px-2 py-0.5 rounded text-[10px] font-sans font-semibold bg-sky-500/10 text-sky-400 border border-sky-500/20';
 
-function GroupHeading({ tag, count }: { tag: string | null; count: number }) {
+const NO_TAG = 'No tag';
+
+function GroupHeading({ tag, count, open, onToggle }: { tag: string; count: number; open: boolean; onToggle: () => void }) {
   return (
-    <span className="flex items-center gap-2 text-[12px] font-semibold text-white">
-      {tag ?? 'No tag'}
-      <span className="text-[11px] font-normal text-white/40">{count}</span>
-    </span>
+    <button
+      type="button"
+      aria-expanded={open}
+      onClick={onToggle}
+      className="w-full flex items-center gap-2.5 text-left cursor-pointer rounded focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-400"
+    >
+      <ChevronRight className={`w-4 h-4 text-white/60 shrink-0 transition-transform ${open ? 'rotate-90' : ''}`} />
+      <span className="text-[16px] font-semibold text-white normal-case tracking-normal">{tag}</span>
+      <span className="px-2 py-0.5 rounded-full bg-zinc-700 text-[11px] font-medium text-white/80">{count}</span>
+    </button>
   );
 }
 
@@ -96,6 +104,7 @@ export default function SubscriptionTable({
   const [tierFilter, setTierFilter] = useState<string>('ALL');
   const [tagFilter, setTagFilter] = useState<string>('ALL');
   const [grouped, setGrouped] = useState(true);
+  const [closedGroups, setClosedGroups] = useState<string[]>([]);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const tags = useMemo(() => tagsInUse(subscriptions), [subscriptions]);
   // The tag may be gone after an edit
@@ -132,7 +141,15 @@ export default function SubscriptionTable({
 
   // One group without a heading is the plain list
   const showGroups = grouped && tags.length > 0;
-  const groups = showGroups ? groupByTag(filtered) : [{ tag: null, items: filtered }];
+  const groups = (showGroups ? groupByTag(filtered) : [{ tag: null, items: filtered }]).map((g) => ({
+    name: g.tag ?? NO_TAG,
+    items: g.items,
+  }));
+  // A search or tag filter opens every group, so no match stays hidden
+  const forcedOpen = searchQuery.trim() !== '' || activeTag !== 'ALL';
+  const isOpen = (name: string) => !showGroups || forcedOpen || !closedGroups.includes(name);
+  const toggleGroup = (name: string) =>
+    setClosedGroups((prev) => (prev.includes(name) ? prev.filter((n) => n !== name) : [...prev, name]));
 
   return (
     <div className="space-y-4">
@@ -177,17 +194,6 @@ export default function SubscriptionTable({
         >
           <Filter className="hidden sm:block w-3.5 h-3.5 text-zinc-500" />
           {tags.length > 0 && (
-            <>
-              <button
-                type="button"
-                aria-pressed={grouped}
-                onClick={() => setGrouped((g) => !g)}
-                className={`px-3 py-2 sm:py-1.5 text-xs border rounded-md transition-colors ${
-                  grouped ? 'bg-zinc-800 border-zinc-600 text-white' : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-white'
-                }`}
-              >
-                Group by tag
-              </button>
               <select
                 value={activeTag}
                 onChange={(e) => setTagFilter(e.target.value)}
@@ -197,7 +203,6 @@ export default function SubscriptionTable({
                 <option value="ALL">All Tags</option>
                 {tags.map((t) => <option key={t} value={t}>{t}</option>)}
               </select>
-            </>
           )}
           <select
             value={tierFilter}
@@ -235,6 +240,46 @@ export default function SubscriptionTable({
         </div>
       </div>
 
+      {tags.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            aria-pressed={grouped}
+            onClick={() => setGrouped((g) => !g)}
+            className={`inline-flex items-center gap-2 px-3.5 py-2 text-[13px] font-semibold border rounded-md transition-colors ${
+              grouped
+                ? 'bg-sky-500/20 border-sky-400/60 text-sky-200 hover:bg-sky-500/30'
+                : 'bg-zinc-800 border-zinc-600 text-white hover:bg-zinc-700'
+            }`}
+          >
+            <Tags className="w-4 h-4" />
+            Group by tag
+            <span className={`px-1.5 py-0.5 rounded text-[10px] uppercase tracking-wider ${grouped ? 'bg-sky-400 text-zinc-950' : 'bg-zinc-600 text-white'}`}>
+              {grouped ? 'On' : 'Off'}
+            </span>
+          </button>
+
+          {showGroups && filtered.length > 0 && !forcedOpen && (
+          <div className="flex items-center gap-1">
+          {([
+            ['Expand all', closedGroups.length === 0, () => setClosedGroups([])],
+            ['Collapse all', groups.every((g) => closedGroups.includes(g.name)), () => setClosedGroups(groups.map((g) => g.name))],
+          ] as const).map(([label, disabled, onClick]) => (
+            <button
+              key={label}
+              type="button"
+              disabled={disabled}
+              onClick={onClick}
+              className="px-2.5 py-1.5 text-xs text-white/60 rounded-md hover:text-white hover:bg-zinc-800 disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-white/60 transition-colors"
+            >
+              {label}
+            </button>
+          ))}
+          </div>
+          )}
+        </div>
+      )}
+
       {/* Mobile: one card per service (the 8-column table doesn't fit a phone) */}
       <div className="md:hidden space-y-3">
         {filtered.length === 0 ? (
@@ -246,9 +291,13 @@ export default function SubscriptionTable({
           </div>
         ) : (
           groups.map((group) => (
-          <Fragment key={group.tag ?? ''}>
-          {showGroups && <GroupHeading tag={group.tag} count={group.items.length} />}
-          {group.items.map((item) => {
+          <Fragment key={group.name}>
+          {showGroups && (
+            <div className="pt-3 pb-1">
+              <GroupHeading tag={group.name} count={group.items.length} open={isOpen(group.name)} onToggle={() => toggleGroup(group.name)} />
+            </div>
+          )}
+          {isOpen(group.name) && group.items.map((item) => {
             const isFree = isFreeSubscription(item);
             const responsible = item.responsiblePerson || item.owner;
             return (
@@ -401,15 +450,15 @@ export default function SubscriptionTable({
               </tr>
             ) : (
               groups.map((group) => (
-              <Fragment key={group.tag ?? ''}>
+              <Fragment key={group.name}>
               {showGroups && (
-                <tr className="bg-zinc-900">
-                  <th colSpan={8} scope="colgroup" className="px-4 py-2 text-left">
-                    <GroupHeading tag={group.tag} count={group.items.length} />
+                <tr className="bg-zinc-800/70">
+                  <th colSpan={8} scope="colgroup" className="px-4 py-3 text-left">
+                    <GroupHeading tag={group.name} count={group.items.length} open={isOpen(group.name)} onToggle={() => toggleGroup(group.name)} />
                   </th>
                 </tr>
               )}
-              {group.items.map((item) => {
+              {isOpen(group.name) && group.items.map((item) => {
                 const isFree = isFreeSubscription(item);
                 return (
                 <Fragment key={item.id}>
