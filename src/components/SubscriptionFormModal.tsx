@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
-import { X, ShieldAlert } from 'lucide-react';
-import { Subscription, SubscriptionFormData, BillingFrequency, SubscriptionStatus, AutoRenewal, ResponsiblePerson } from '@/types/subscription';
+import { X, ShieldAlert, Plus } from 'lucide-react';
+import { Subscription, SubscriptionFormData, BillingFrequency, SubscriptionStatus, AutoRenewal, ResponsiblePerson, ServiceProduct } from '@/types/subscription';
 import TagInput from '@/components/TagInput';
 import { subscriptionSchema } from '@/lib/validations/subscription';
 
@@ -27,7 +27,7 @@ function emptyForm(): SubscriptionFormData {
     billingFrequency: 'Monthly', nextBillingDate: '',
     autoRenewal: 'On', status: 'Active',
     ownerEmail: '', billingEmail: '', responsiblePerson: '',
-    tags: [], notificationRecipients: '', vendorUrl: '', notes: '',
+    tags: [], products: [], notificationRecipients: '', vendorUrl: '', notes: '',
   };
 }
 
@@ -49,6 +49,7 @@ function fromSubscription(s: Subscription): SubscriptionFormData {
     billingEmail: s.billingEmail || '',
     responsiblePerson: (s.responsiblePerson || '') as ResponsiblePerson,
     tags: s.tags ?? [],
+    products: s.products ?? [],
     notificationRecipients: s.notificationRecipients || '',
     vendorUrl: s.vendorUrl || '',
     notes: s.notes || '',
@@ -137,6 +138,10 @@ export default function SubscriptionFormModal({ isOpen, onClose, onSave, subscri
       setSubmitting(false);
     }
   };
+
+  const products = form.products ?? [];
+  const setProduct = (index: number, patch: Partial<ServiceProduct>) =>
+    set({ products: products.map((p, i) => (i === index ? { ...p, ...patch } : p)) });
 
   const pricing = !form.isFree ? 'Paid' : form.billingFrequency === 'Freemium' ? 'Freemium' : 'Free';
 
@@ -247,6 +252,53 @@ export default function SubscriptionFormModal({ isOpen, onClose, onSave, subscri
               <TagInput value={form.tags ?? []} onChange={(tags) => set({ tags })} suggestions={tagSuggestions} />
               <FieldError msg={errors.tags} />
               <p className="text-[11px] text-white/40 mt-1.5">The service is listed under its first tag. You can filter by any of them.</p>
+            </div>
+
+            {/* Products used */}
+            <div>
+              <Label>Products used</Label>
+              <div className="space-y-2">
+                {products.map((p, i) => (
+                  <div key={i} className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      aria-label={`Product ${i + 1} name`}
+                      placeholder="R2"
+                      maxLength={60}
+                      value={p.name}
+                      onChange={(e) => setProduct(i, { name: e.target.value })}
+                      className={`${inputCls()} max-w-[36%]`}
+                    />
+                    <input
+                      type="text"
+                      aria-label={`Product ${i + 1} purpose`}
+                      placeholder="What we use it for"
+                      maxLength={160}
+                      value={p.purpose}
+                      onChange={(e) => setProduct(i, { purpose: e.target.value })}
+                      className={inputCls()}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => set({ products: products.filter((_, j) => j !== i) })}
+                      className="p-1.5 text-white/40 hover:text-white shrink-0"
+                      aria-label={`Remove product ${p.name || i + 1}`}
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => set({ products: [...products, { name: '', purpose: '' }] })}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 border border-zinc-800 rounded-lg text-[12px] text-white/60 hover:text-white hover:border-zinc-600 transition-colors"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Add product
+                </button>
+              </div>
+              <FieldError msg={errors.products} />
+              <p className="text-[11px] text-white/40 mt-1.5">For a vendor with several products on one bill, like Cloudflare. They are listed under the service.</p>
             </div>
 
             {/* Pricing type */}

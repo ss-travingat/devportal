@@ -158,6 +158,21 @@ export default function SubscriptionDetailModal({ subscription, isOpen, onClose,
             )}
           </div>
 
+          {/* Products used */}
+          {Boolean(subscription.products?.length) && (
+            <div>
+              <p className="text-[10px] uppercase tracking-wider text-white/30 mb-2">Products used</p>
+              <ul className="border border-zinc-800/60 rounded-lg divide-y divide-zinc-800/60 text-[12px]">
+                {subscription.products?.map((p, i) => (
+                  <li key={i} className="flex gap-3 px-3 py-2">
+                    <span className="text-white font-medium w-[132px] shrink-0">{p.name}</span>
+                    <span className="text-white/50">{p.purpose}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           {/* Live cost, from the vendor's billing API */}
           {live && (
             <div>

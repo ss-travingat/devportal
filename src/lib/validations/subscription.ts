@@ -25,6 +25,13 @@ export const subscriptionSchema = z
       })
       .optional(),
     tags: z.array(z.string().trim().max(30, 'A tag can have at most 30 characters.')).max(10, 'A service can have at most 10 tags.').optional(),
+    products: z
+      .array(z.object({
+        name: z.string().trim().max(60, 'A product name can have at most 60 characters.'),
+        purpose: z.string().trim().max(160, 'A product purpose can have at most 160 characters.'),
+      }))
+      .max(30, 'A service can have at most 30 products.')
+      .optional(),
     // Legacy fields
     owner: z.string().optional().or(z.literal('')),
     ownerMobile: z.string().optional().or(z.literal('')),

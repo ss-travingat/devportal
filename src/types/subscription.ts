@@ -30,6 +30,11 @@ export interface LiveCost {
   services: { family: string; name: string; unit: string; quantity: number; cost: string }[];
 }
 
+export interface ServiceProduct {
+  name: string;
+  purpose: string;
+}
+
 export interface Subscription {
   id: string;
   vendor: string;        // Service name (Cloudflare, GitHub, etc.)
@@ -55,6 +60,7 @@ export interface Subscription {
   vendorUrl?: string;    // Dashboard URL
   notes?: string;
   tags?: string[];       // the first one is the group it is listed under
+  products?: ServiceProduct[]; // what we use of a vendor that sells several things
   liveCost?: LiveCost | null; // read-only, Cloudflare only
   createdAt: string;
   updatedAt: string;

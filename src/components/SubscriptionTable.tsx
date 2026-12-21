@@ -4,6 +4,7 @@ import React, { Fragment, useState, useMemo } from 'react';
 import { Search, Filter, Edit2, Trash2, Eye, ExternalLink, Calendar, Plus } from 'lucide-react';
 import { Subscription } from '@/types/subscription';
 import { isFreeSubscription, pricingTier } from '@/lib/spend';
+import { productCost } from '@/lib/products';
 import { groupByTag, tagsInUse } from '@/lib/tags';
 
 interface SubscriptionTableProps {
@@ -47,6 +48,16 @@ function TagChips({ item }: { item: Subscription }) {
         <span key={t} className="px-1.5 py-0.5 rounded bg-zinc-800 text-[10px] text-white/60">{t}</span>
       ))}
     </div>
+  );
+}
+
+function ProductCost({ item, name }: { item: Subscription; name: string }) {
+  const cost = productCost(item, name);
+  if (cost === null) return null;
+  return cost > 0 ? (
+    <span className="font-mono text-white">{item.liveCost?.currency} {cost.toFixed(2)}</span>
+  ) : (
+    <span className="text-white/40">No charge</span>
   );
 }
 
@@ -106,7 +117,8 @@ export default function SubscriptionTable({
         ownerText.includes(query) ||
         mobileText.includes(query) ||
         emailText.includes(query) ||
-        (sub.tags ?? []).some((t) => t.toLowerCase().includes(query));
+        (sub.tags ?? []).some((t) => t.toLowerCase().includes(query)) ||
+        (sub.products ?? []).some((p) => `${p.name} ${p.purpose}`.toLowerCase().includes(query));
 
       const matchStatus = statusFilter === 'ALL' || sub.status === statusFilter;
       const matchTier =
@@ -278,6 +290,20 @@ export default function SubscriptionTable({
                   </span>
                 </div>
 
+                {Boolean(item.products?.length) && (
+                  <ul className="mt-3 pl-3 border-l border-zinc-700 space-y-2 text-[12px]">
+                    {item.products?.map((p, i) => (
+                      <li key={i} className="flex items-start justify-between gap-3">
+                        <span className="min-w-0 break-words">
+                          <span className="text-white">{p.name}</span>
+                          {p.purpose && <span className="block text-[11px] text-white/40">{p.purpose}</span>}
+                        </span>
+                        <span className="shrink-0"><ProductCost item={item} name={p.name} /></span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
                 <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 text-[12px]">
                   <div>
                     <dt className="text-[10px] uppercase tracking-wider text-white/30">Plan</dt>
@@ -386,8 +412,8 @@ export default function SubscriptionTable({
               {group.items.map((item) => {
                 const isFree = isFreeSubscription(item);
                 return (
+                <Fragment key={item.id}>
                 <tr
-                  key={item.id}
                   className="hover:bg-zinc-800/40 transition-colors cursor-pointer"
                   onClick={() => onView(item)}
                 >
@@ -479,6 +505,18 @@ export default function SubscriptionTable({
                     </div>
                   </td>
                 </tr>
+                {item.products?.map((p, i) => (
+                  <tr key={i} className="bg-zinc-950/40 cursor-pointer" onClick={() => onView(item)}>
+                    <td colSpan={2} className="pl-8 pr-4 py-2">
+                      <div className="pl-3 border-l border-zinc-700 text-[12px]">
+                        <span className="text-white">{p.name}</span>
+                        {p.purpose && <span className="text-white/40"> · {p.purpose}</span>}
+                      </div>
+                    </td>
+                    <td colSpan={6} className="px-4 py-2 text-[12px]"><ProductCost item={item} name={p.name} /></td>
+                  </tr>
+                ))}
+                </Fragment>
                 );
               })}
               </Fragment>
