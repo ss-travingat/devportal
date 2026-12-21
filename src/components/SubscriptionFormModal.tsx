@@ -361,7 +361,7 @@ export default function SubscriptionFormModal({ isOpen, onClose, onSave, subscri
             {/* Renewal reminders */}
             {!form.isFree && (
               <div>
-                <Label>Send renewal reminders to</Label>
+                <Label>Also send renewal reminders to</Label>
                 <input
                   type="text"
                   placeholder="name@travingat.com, other@travingat.com"
@@ -371,7 +371,7 @@ export default function SubscriptionFormModal({ isOpen, onClose, onSave, subscri
                 />
                 <FieldError msg={errors.notificationRecipients} />
                 <p className="text-[11px] text-white/40 mt-1">
-                  Emailed 7 days and 1 day before the date (weekly: 1 day). Left empty, they go to the account and billing emails, or to all admins if there are none.
+                  Emailed 7 days and 1 day before the date (weekly: 1 day). Deva, Ravi and Vishnu always get them. Left empty, the account and billing emails get them too.
                 </p>
               </div>
             )}
