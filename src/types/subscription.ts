@@ -35,10 +35,10 @@ export interface Subscription {
   ownerEmail?: string;   // Travingat email that owns the account
   billingEmail?: string; // Email receiving invoices
   responsiblePerson?: ResponsiblePerson; // Ravi, Deva, or Vishnu
+  notificationRecipients?: string; // Renewal reminder emails, comma separated
   // Legacy fields — kept for backward compat with stored data
   owner?: string;
   ownerMobile?: string;
-  notificationRecipients?: string;
   startDate?: string;
   endDate?: string;
   vendorUrl?: string;    // Dashboard URL

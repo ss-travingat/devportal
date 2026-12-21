@@ -18,10 +18,15 @@ export const subscriptionSchema = z
     ownerEmail: z.string().email('Enter a valid email.').optional().or(z.literal('')),
     billingEmail: z.string().email('Enter a valid email.').optional().or(z.literal('')),
     responsiblePerson: z.enum(['Ravi', 'Deva', 'Vishnu', '']).optional(),
+    notificationRecipients: z
+      .string()
+      .refine((v) => v.split(/[,;\s]+/).filter(Boolean).every((e) => z.string().email().safeParse(e).success), {
+        message: 'Enter valid emails, separated by commas.',
+      })
+      .optional(),
     // Legacy fields
     owner: z.string().optional().or(z.literal('')),
     ownerMobile: z.string().optional().or(z.literal('')),
-    notificationRecipients: z.string().optional().or(z.literal('')),
     startDate: z.string().optional().or(z.literal('')),
     endDate: z.string().optional().or(z.literal('')),
     vendorUrl: z

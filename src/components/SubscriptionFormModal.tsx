@@ -25,7 +25,7 @@ function emptyForm(): SubscriptionFormData {
     billingFrequency: 'Monthly', nextBillingDate: '',
     autoRenewal: 'On', status: 'Active',
     ownerEmail: '', billingEmail: '', responsiblePerson: '',
-    vendorUrl: '', notes: '',
+    notificationRecipients: '', vendorUrl: '', notes: '',
   };
 }
 
@@ -46,6 +46,7 @@ function fromSubscription(s: Subscription): SubscriptionFormData {
     ownerEmail: s.ownerEmail || '',
     billingEmail: s.billingEmail || '',
     responsiblePerson: (s.responsiblePerson || '') as ResponsiblePerson,
+    notificationRecipients: s.notificationRecipients || '',
     vendorUrl: s.vendorUrl || '',
     notes: s.notes || '',
   };
@@ -144,6 +145,13 @@ export default function SubscriptionFormModal({ isOpen, onClose, onSave, subscri
     });
     if (checked) setErrors((prev) => { const c = { ...prev }; delete c.amount; delete c.nextBillingDate; return c; });
   };
+
+  // Same rule as renews_automatically() in the backend's devportal/billing.py
+  const renewsAutomatically =
+    !form.isFree &&
+    (form.autoRenewal || 'On') === 'On' &&
+    (form.status === 'Active' || form.status === 'Trial') &&
+    ['Weekly', 'Monthly', 'Quarterly', 'Yearly', 'Usage-based'].includes(form.billingFrequency);
 
   return (
     <div
@@ -289,6 +297,9 @@ export default function SubscriptionFormModal({ isOpen, onClose, onSave, subscri
                   className={inputCls(errors.nextBillingDate)}
                 />
                 <FieldError msg={errors.nextBillingDate} />
+                {renewsAutomatically && (
+                  <p className="text-[11px] text-white/40 mt-1">Moves to the next cycle by itself once it passes.</p>
+                )}
               </div>
               <div>
                 <Label>Auto-renewal</Label>
@@ -346,6 +357,24 @@ export default function SubscriptionFormModal({ isOpen, onClose, onSave, subscri
                 <FieldError msg={errors.vendorUrl} />
               </div>
             </div>
+
+            {/* Renewal reminders */}
+            {!form.isFree && (
+              <div>
+                <Label>Send renewal reminders to</Label>
+                <input
+                  type="text"
+                  placeholder="name@travingat.com, other@travingat.com"
+                  value={form.notificationRecipients || ''}
+                  onChange={(e) => set({ notificationRecipients: e.target.value })}
+                  className={inputCls(errors.notificationRecipients)}
+                />
+                <FieldError msg={errors.notificationRecipients} />
+                <p className="text-[11px] text-white/40 mt-1">
+                  Emailed 7 days and 1 day before the date (weekly: 1 day). Left empty, they go to the account and billing emails, or to all admins if there are none.
+                </p>
+              </div>
+            )}
 
             {/* Notes */}
             <div>
