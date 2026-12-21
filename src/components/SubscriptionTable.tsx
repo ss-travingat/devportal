@@ -33,6 +33,26 @@ const FREEMIUM_BADGE =
 
 const NO_TAG = 'No tag';
 
+// Remembered per browser. Storage can be blocked or hold anything, so it may only ever fail to "all open".
+const CLOSED_GROUPS_KEY = 'devportal_service_payments_closed_groups';
+
+function loadClosedGroups(): string[] {
+  try {
+    const saved: unknown = JSON.parse(window.localStorage.getItem(CLOSED_GROUPS_KEY) ?? '[]');
+    return Array.isArray(saved) ? saved.filter((n) => typeof n === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveClosedGroups(names: string[]) {
+  try {
+    window.localStorage.setItem(CLOSED_GROUPS_KEY, JSON.stringify(names));
+  } catch {
+    // not remembered, still works
+  }
+}
+
 function GroupHeading({ tag, count, open, onToggle }: { tag: string; count: number; open: boolean; onToggle: () => void }) {
   return (
     <button
@@ -104,7 +124,11 @@ export default function SubscriptionTable({
   const [tierFilter, setTierFilter] = useState<string>('ALL');
   const [tagFilter, setTagFilter] = useState<string>('ALL');
   const [grouped, setGrouped] = useState(true);
-  const [closedGroups, setClosedGroups] = useState<string[]>([]);
+  const [closedGroups, setClosedGroupsState] = useState<string[]>(loadClosedGroups);
+  const setClosedGroups = (names: string[]) => {
+    setClosedGroupsState(names);
+    saveClosedGroups(names);
+  };
   const [filtersOpen, setFiltersOpen] = useState(false);
   const tags = useMemo(() => tagsInUse(subscriptions), [subscriptions]);
   // The tag may be gone after an edit
@@ -149,7 +173,7 @@ export default function SubscriptionTable({
   const forcedOpen = searchQuery.trim() !== '' || activeTag !== 'ALL';
   const isOpen = (name: string) => !showGroups || forcedOpen || !closedGroups.includes(name);
   const toggleGroup = (name: string) =>
-    setClosedGroups((prev) => (prev.includes(name) ? prev.filter((n) => n !== name) : [...prev, name]));
+    setClosedGroups(closedGroups.includes(name) ? closedGroups.filter((n) => n !== name) : [...closedGroups, name]);
 
   return (
     <div className="space-y-4">
