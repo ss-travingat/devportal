@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { Fragment, useState, useMemo } from 'react';
 import { Search, Filter, Edit2, Trash2, Eye, ExternalLink, Calendar, Plus } from 'lucide-react';
 import { Subscription } from '@/types/subscription';
 import { isFreeSubscription, pricingTier } from '@/lib/spend';
+import { groupByTag, tagsInUse } from '@/lib/tags';
 
 interface SubscriptionTableProps {
   subscriptions: Subscription[];
@@ -28,6 +29,26 @@ function statusClass(status: string): string {
 
 const FREEMIUM_BADGE =
   'inline-flex items-center px-2 py-0.5 rounded text-[10px] font-sans font-semibold bg-sky-500/10 text-sky-400 border border-sky-500/20';
+
+function GroupHeading({ tag, count }: { tag: string | null; count: number }) {
+  return (
+    <span className="flex items-center gap-2 text-[12px] font-semibold text-white">
+      {tag ?? 'No tag'}
+      <span className="text-[11px] font-normal text-white/40">{count}</span>
+    </span>
+  );
+}
+
+function TagChips({ item }: { item: Subscription }) {
+  if (!item.tags?.length) return null;
+  return (
+    <div className="flex flex-wrap gap-1 mt-1.5">
+      {item.tags.map((t) => (
+        <span key={t} className="px-1.5 py-0.5 rounded bg-zinc-800 text-[10px] text-white/60">{t}</span>
+      ))}
+    </div>
+  );
+}
 
 function Amount({ item }: { item: Subscription }) {
   if (item.liveCost) {
@@ -62,8 +83,13 @@ export default function SubscriptionTable({
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [tierFilter, setTierFilter] = useState<string>('ALL');
+  const [tagFilter, setTagFilter] = useState<string>('ALL');
+  const [grouped, setGrouped] = useState(true);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const activeFilterCount = (statusFilter !== 'ALL' ? 1 : 0) + (tierFilter !== 'ALL' ? 1 : 0);
+  const tags = useMemo(() => tagsInUse(subscriptions), [subscriptions]);
+  // The tag may be gone after an edit
+  const activeTag = tags.includes(tagFilter) ? tagFilter : 'ALL';
+  const activeFilterCount = (statusFilter !== 'ALL' ? 1 : 0) + (tierFilter !== 'ALL' ? 1 : 0) + (activeTag !== 'ALL' ? 1 : 0);
 
   const filtered = useMemo(() => {
     return subscriptions.filter((sub) => {
@@ -79,15 +105,22 @@ export default function SubscriptionTable({
         vendorText.includes(query) ||
         ownerText.includes(query) ||
         mobileText.includes(query) ||
-        emailText.includes(query);
+        emailText.includes(query) ||
+        (sub.tags ?? []).some((t) => t.toLowerCase().includes(query));
 
       const matchStatus = statusFilter === 'ALL' || sub.status === statusFilter;
       const matchTier =
         tierFilter === 'ALL' || tierFilter === pricingTier(sub);
 
-      return matchSearch && matchStatus && matchTier;
+      const matchTag = activeTag === 'ALL' || Boolean(sub.tags?.includes(activeTag));
+
+      return matchSearch && matchStatus && matchTier && matchTag;
     });
-  }, [subscriptions, searchQuery, statusFilter, tierFilter]);
+  }, [subscriptions, searchQuery, statusFilter, tierFilter, activeTag]);
+
+  // One group without a heading is the plain list
+  const showGroups = grouped && tags.length > 0;
+  const groups = showGroups ? groupByTag(filtered) : [{ tag: null, items: filtered }];
 
   return (
     <div className="space-y-4">
@@ -131,6 +164,29 @@ export default function SubscriptionTable({
           className={`${filtersOpen ? 'grid' : 'hidden'} grid-cols-2 gap-2 sm:flex sm:items-center sm:gap-3 sm:justify-end`}
         >
           <Filter className="hidden sm:block w-3.5 h-3.5 text-zinc-500" />
+          {tags.length > 0 && (
+            <>
+              <button
+                type="button"
+                aria-pressed={grouped}
+                onClick={() => setGrouped((g) => !g)}
+                className={`px-3 py-2 sm:py-1.5 text-xs border rounded-md transition-colors ${
+                  grouped ? 'bg-zinc-800 border-zinc-600 text-white' : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-white'
+                }`}
+              >
+                Group by tag
+              </button>
+              <select
+                value={activeTag}
+                onChange={(e) => setTagFilter(e.target.value)}
+                className="min-w-0 bg-zinc-900 border border-zinc-800 rounded-md px-2.5 py-2 sm:py-1.5 text-xs text-white focus:outline-none focus:border-zinc-400"
+                aria-label="Filter by tag"
+              >
+                <option value="ALL">All Tags</option>
+                {tags.map((t) => <option key={t} value={t}>{t}</option>)}
+              </select>
+            </>
+          )}
           <select
             value={tierFilter}
             onChange={(e) => setTierFilter(e.target.value)}
@@ -177,7 +233,10 @@ export default function SubscriptionTable({
             </p>
           </div>
         ) : (
-          filtered.map((item) => {
+          groups.map((group) => (
+          <Fragment key={group.tag ?? ''}>
+          {showGroups && <GroupHeading tag={group.tag} count={group.items.length} />}
+          {group.items.map((item) => {
             const isFree = isFreeSubscription(item);
             const responsible = item.responsiblePerson || item.owner;
             return (
@@ -212,6 +271,7 @@ export default function SubscriptionTable({
                         </a>
                       )}
                     </div>
+                    <TagChips item={item} />
                   </div>
                   <span className={`shrink-0 inline-block px-2 py-0.5 text-[10px] font-semibold border rounded ${statusClass(item.status)}`}>
                     {item.status}
@@ -282,7 +342,9 @@ export default function SubscriptionTable({
                 </div>
               </div>
             );
-          })
+          })}
+          </Fragment>
+          ))
         )}
       </div>
 
@@ -312,7 +374,16 @@ export default function SubscriptionTable({
                 </td>
               </tr>
             ) : (
-              filtered.map((item) => {
+              groups.map((group) => (
+              <Fragment key={group.tag ?? ''}>
+              {showGroups && (
+                <tr className="bg-zinc-900">
+                  <th colSpan={8} scope="colgroup" className="px-4 py-2 text-left">
+                    <GroupHeading tag={group.tag} count={group.items.length} />
+                  </th>
+                </tr>
+              )}
+              {group.items.map((item) => {
                 const isFree = isFreeSubscription(item);
                 return (
                 <tr
@@ -337,6 +408,7 @@ export default function SubscriptionTable({
                         </a>
                       )}
                     </div>
+                    <TagChips item={item} />
                   </td>
 
                   {/* Plan */}
@@ -408,7 +480,9 @@ export default function SubscriptionTable({
                   </td>
                 </tr>
                 );
-              })
+              })}
+              </Fragment>
+              ))
             )}
           </tbody>
         </table>

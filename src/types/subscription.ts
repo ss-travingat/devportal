@@ -54,6 +54,7 @@ export interface Subscription {
   endDate?: string;
   vendorUrl?: string;    // Dashboard URL
   notes?: string;
+  tags?: string[];       // the first one is the group it is listed under
   liveCost?: LiveCost | null; // read-only, Cloudflare only
   createdAt: string;
   updatedAt: string;

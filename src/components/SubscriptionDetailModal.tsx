@@ -105,6 +105,13 @@ export default function SubscriptionDetailModal({ subscription, isOpen, onClose,
                 <span className="text-white font-medium">{subscription.plan}</span>
               </div>
             )}
+            {Boolean(subscription.tags?.length) && (
+              <div className="flex items-center gap-2 text-[12px]">
+                <Tag className="w-3.5 h-3.5 text-white/30 shrink-0" />
+                <span className="text-white/40 w-[132px] shrink-0">Tags</span>
+                <span className="text-white font-medium">{subscription.tags?.join(', ')}</span>
+              </div>
+            )}
             {subscription.nextBillingDate && (
               <div className="flex items-center gap-2 text-[12px]">
                 <Calendar className="w-3.5 h-3.5 text-white/30 shrink-0" />

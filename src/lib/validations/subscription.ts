@@ -24,6 +24,7 @@ export const subscriptionSchema = z
         message: 'Enter valid emails, separated by commas.',
       })
       .optional(),
+    tags: z.array(z.string().trim().max(30, 'A tag can have at most 30 characters.')).max(10, 'A service can have at most 10 tags.').optional(),
     // Legacy fields
     owner: z.string().optional().or(z.literal('')),
     ownerMobile: z.string().optional().or(z.literal('')),

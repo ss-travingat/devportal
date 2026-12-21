@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { Plus, Loader2, AlertCircle } from 'lucide-react';
 import { Subscription, SubscriptionFormData } from '@/types/subscription';
+import { suggestedTags } from '@/lib/tags';
 import SubscriptionTable from '@/components/SubscriptionTable';
 import SubscriptionFormModal from '@/components/SubscriptionFormModal';
 import SubscriptionDetailModal from '@/components/SubscriptionDetailModal';
@@ -229,6 +230,7 @@ export default function ServicePaymentsPage() {
         onClose={() => setIsFormOpen(false)}
         onSave={handleCreateOrUpdate}
         subscriptionToEdit={subscriptionToEdit}
+        tagSuggestions={suggestedTags(subscriptions)}
       />
 
       <SubscriptionDetailModal

@@ -3,6 +3,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { X, ShieldAlert } from 'lucide-react';
 import { Subscription, SubscriptionFormData, BillingFrequency, SubscriptionStatus, AutoRenewal, ResponsiblePerson } from '@/types/subscription';
+import TagInput from '@/components/TagInput';
 import { subscriptionSchema } from '@/lib/validations/subscription';
 
 interface SubscriptionFormModalProps {
@@ -10,6 +11,7 @@ interface SubscriptionFormModalProps {
   onClose: () => void;
   onSave: (data: SubscriptionFormData, editId?: string) => Promise<void> | void;
   subscriptionToEdit?: Subscription | null;
+  tagSuggestions: string[];
 }
 
 const FREQUENCY_OPTIONS: BillingFrequency[] = ['Monthly', 'Yearly', 'Quarterly', 'Weekly', 'One-time', 'Usage-based', 'Custom'];
@@ -25,7 +27,7 @@ function emptyForm(): SubscriptionFormData {
     billingFrequency: 'Monthly', nextBillingDate: '',
     autoRenewal: 'On', status: 'Active',
     ownerEmail: '', billingEmail: '', responsiblePerson: '',
-    notificationRecipients: '', vendorUrl: '', notes: '',
+    tags: [], notificationRecipients: '', vendorUrl: '', notes: '',
   };
 }
 
@@ -46,6 +48,7 @@ function fromSubscription(s: Subscription): SubscriptionFormData {
     ownerEmail: s.ownerEmail || '',
     billingEmail: s.billingEmail || '',
     responsiblePerson: (s.responsiblePerson || '') as ResponsiblePerson,
+    tags: s.tags ?? [],
     notificationRecipients: s.notificationRecipients || '',
     vendorUrl: s.vendorUrl || '',
     notes: s.notes || '',
@@ -70,7 +73,7 @@ function FieldError({ msg }: { msg?: string }) {
   return <p className="text-[11px] text-red-400 mt-1">{msg}</p>;
 }
 
-export default function SubscriptionFormModal({ isOpen, onClose, onSave, subscriptionToEdit }: SubscriptionFormModalProps) {
+export default function SubscriptionFormModal({ isOpen, onClose, onSave, subscriptionToEdit, tagSuggestions }: SubscriptionFormModalProps) {
   const [form, setForm] = useState<SubscriptionFormData>(() =>
     subscriptionToEdit ? fromSubscription(subscriptionToEdit) : emptyForm()
   );
@@ -236,6 +239,14 @@ export default function SubscriptionFormModal({ isOpen, onClose, onSave, subscri
                   {STATUS_OPTIONS.map((s) => <option key={s} value={s} className="bg-zinc-900">{s}</option>)}
                 </select>
               </div>
+            </div>
+
+            {/* Tags */}
+            <div>
+              <Label>Tags</Label>
+              <TagInput value={form.tags ?? []} onChange={(tags) => set({ tags })} suggestions={tagSuggestions} />
+              <FieldError msg={errors.tags} />
+              <p className="text-[11px] text-white/40 mt-1.5">The service is listed under its first tag. You can filter by any of them.</p>
             </div>
 
             {/* Pricing type */}
