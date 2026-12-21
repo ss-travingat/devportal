@@ -10,7 +10,7 @@ export const subscriptionSchema = z
     amount: z.string().optional().or(z.literal('')),
     currency: z.string().trim().min(3).max(3).default('USD'),
     billingFrequency: z.enum([
-      'Monthly', 'Quarterly', 'Yearly', 'Weekly', 'One-time', 'Usage-based', 'Custom', 'Free',
+      'Monthly', 'Quarterly', 'Yearly', 'Weekly', 'One-time', 'Usage-based', 'Custom', 'Free', 'Freemium',
     ] as const),
     nextBillingDate: z.string().optional().or(z.literal('')),
     autoRenewal: z.enum(['On', 'Off', 'N/A']).optional(),

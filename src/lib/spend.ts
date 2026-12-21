@@ -5,6 +5,13 @@ export function isFreeSubscription(s: Subscription): boolean {
   return Boolean(s.isFree || s.billingFrequency === 'Free' || Number(s.amount) === 0);
 }
 
+export type PricingTier = 'PAID' | 'FREEMIUM' | 'FREE';
+
+export function pricingTier(s: Subscription): PricingTier {
+  if (s.billingFrequency === 'Freemium') return 'FREEMIUM';
+  return isFreeSubscription(s) ? 'FREE' : 'PAID';
+}
+
 /** Active subscriptions that actually cost money. */
 export function paidActiveSubscriptions(subs: Subscription[]): Subscription[] {
   return subs.filter((s) => s.status === 'Active' && !isFreeSubscription(s));
@@ -23,7 +30,8 @@ function monthlyFactor(freq: Subscription['billingFrequency']): number {
     case 'Yearly': return 1 / 12;
     case 'Weekly': return 4.33;
     case 'One-time':
-    case 'Free': return 0;
+    case 'Free':
+    case 'Freemium': return 0;
     default: return 1;
   }
 }

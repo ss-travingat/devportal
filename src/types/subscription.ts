@@ -6,7 +6,8 @@ export type BillingFrequency =
   | 'One-time'
   | 'Usage-based'
   | 'Custom'
-  | 'Free';
+  | 'Free'
+  | 'Freemium'; // free allowance, then charged by usage; saved with isFree: true
 
 export type SubscriptionStatus =
   | 'Active'

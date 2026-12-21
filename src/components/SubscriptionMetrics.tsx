@@ -3,7 +3,7 @@
 import React from 'react';
 import { Subscription } from '@/types/subscription';
 import { CreditCard, CalendarClock, TrendingUp, Layers, AlertTriangle } from 'lucide-react';
-import { estimatedMonthlyUSD, isFreeSubscription } from '@/lib/spend';
+import { estimatedMonthlyUSD, pricingTier } from '@/lib/spend';
 
 interface SubscriptionMetricsProps {
   subscriptions: Subscription[];
@@ -33,8 +33,9 @@ function formatTotal(usdAmount: number, currency: 'USD' | 'INR', usdToInr: numbe
 
 export default function SubscriptionMetrics({ subscriptions, currency, usdToInr }: SubscriptionMetricsProps) {
   const activeSubs = subscriptions.filter((s) => s.status === 'Active');
-  const freeSubs = activeSubs.filter(isFreeSubscription);
-  const paidSubs = activeSubs.filter((s) => !isFreeSubscription(s));
+  const freeSubs = activeSubs.filter((s) => pricingTier(s) === 'FREE');
+  const paidSubs = activeSubs.filter((s) => pricingTier(s) === 'PAID');
+  const freemiumCount = activeSubs.length - freeSubs.length - paidSubs.length;
 
   const computedMonthlyUSD = estimatedMonthlyUSD(subscriptions, usdToInr);
   const rateAvailable = canComputeTotal(paidSubs, currency, usdToInr) && computedMonthlyUSD !== null;
@@ -56,7 +57,7 @@ export default function SubscriptionMetrics({ subscriptions, currency, usdToInr 
         </div>
         <p className="text-2xl font-semibold text-white mt-2">{activeSubs.length}</p>
         <p className="text-[11px] text-zinc-500 mt-1">
-          {paidSubs.length} Paid • {freeSubs.length} Free Tier
+          {paidSubs.length} Paid • {freemiumCount > 0 && `${freemiumCount} Freemium • `}{freeSubs.length} Free
         </p>
       </div>
 

@@ -33,6 +33,7 @@ export default function SubscriptionDetailModal({ subscription, isOpen, onClose,
 
   const isFree = isFreeSubscription(subscription);
   const live = subscription.liveCost;
+  const freemium = subscription.billingFrequency === 'Freemium';
 
   return (
     <div
@@ -80,14 +81,14 @@ export default function SubscriptionDetailModal({ subscription, isOpen, onClose,
               {live ? (
                 <p className="text-[15px] font-bold text-white font-mono">{live.currency} {live.amount}</p>
               ) : isFree ? (
-                <p className="text-[15px] font-bold text-emerald-400">Free</p>
+                <p className="text-[15px] font-bold text-emerald-400">{freemium ? 'Freemium' : 'Free'}</p>
               ) : (
                 <p className="text-[15px] font-bold text-white font-mono">{subscription.currency} {Number(subscription.amount).toFixed(2)}</p>
               )}
             </div>
             <div className="p-3 bg-zinc-900/50 border border-zinc-800/60 rounded-lg">
               <p className="text-[10px] uppercase tracking-wider text-white/30 mb-1">Frequency</p>
-              <p className="text-[15px] font-bold text-white">{live ? 'Usage-based' : isFree ? 'Free' : subscription.billingFrequency}</p>
+              <p className="text-[15px] font-bold text-white">{freemium ? 'Freemium' : live ? 'Usage-based' : isFree ? 'Free' : subscription.billingFrequency}</p>
             </div>
             <div className="p-3 bg-zinc-900/50 border border-zinc-800/60 rounded-lg">
               <p className="text-[10px] uppercase tracking-wider text-white/30 mb-1">Auto-renewal</p>

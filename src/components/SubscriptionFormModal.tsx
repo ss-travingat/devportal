@@ -12,7 +12,7 @@ interface SubscriptionFormModalProps {
   subscriptionToEdit?: Subscription | null;
 }
 
-const FREQUENCY_OPTIONS: BillingFrequency[] = ['Monthly', 'Yearly', 'Quarterly', 'Weekly', 'One-time', 'Usage-based', 'Custom', 'Free'];
+const FREQUENCY_OPTIONS: BillingFrequency[] = ['Monthly', 'Yearly', 'Quarterly', 'Weekly', 'One-time', 'Usage-based', 'Custom'];
 const STATUS_OPTIONS: SubscriptionStatus[] = ['Active', 'Trial', 'Paused', 'Cancelled', 'Pending Review'];
 const AUTO_RENEWAL_OPTIONS: AutoRenewal[] = ['On', 'Off', 'N/A'];
 const RESPONSIBLE_OPTIONS: ResponsiblePerson[] = ['', 'Ravi', 'Deva', 'Vishnu'];
@@ -39,7 +39,7 @@ function fromSubscription(s: Subscription): SubscriptionFormData {
     isFree,
     amount: isFree ? '0.00' : (s.amount || ''),
     currency: s.currency || 'USD',
-    billingFrequency: s.billingFrequency || (isFree ? 'Free' : 'Monthly'),
+    billingFrequency: isFree ? (s.billingFrequency === 'Freemium' ? 'Freemium' : 'Free') : s.billingFrequency || 'Monthly',
     nextBillingDate: s.nextBillingDate || '',
     autoRenewal: s.autoRenewal || 'On',
     status: s.status || 'Active',
@@ -119,7 +119,7 @@ export default function SubscriptionFormModal({ isOpen, onClose, onSave, subscri
       ...form,
       isFree,
       amount: isFree ? '0.00' : (isNaN(num) ? form.amount : num.toFixed(2)),
-      billingFrequency: isFree && form.billingFrequency === 'Monthly' ? 'Free' : form.billingFrequency,
+      billingFrequency: form.billingFrequency,
       name: form.vendor,
       purpose: form.purpose.trim(),
       vendor: form.vendor.trim(),
@@ -135,15 +135,21 @@ export default function SubscriptionFormModal({ isOpen, onClose, onSave, subscri
     }
   };
 
-  const toggleFree = (checked: boolean) => {
-    set({
-      isFree: checked,
-      amount: checked ? '0.00' : (form.amount === '0.00' ? '' : form.amount),
-      billingFrequency: checked ? 'Free' : (form.billingFrequency === 'Free' ? 'Monthly' : form.billingFrequency),
-      nextBillingDate: checked ? '' : form.nextBillingDate,
-      autoRenewal: checked ? 'N/A' : (form.autoRenewal === 'N/A' ? 'On' : form.autoRenewal),
-    });
-    if (checked) setErrors((prev) => { const c = { ...prev }; delete c.amount; delete c.nextBillingDate; return c; });
+  const pricing = !form.isFree ? 'Paid' : form.billingFrequency === 'Freemium' ? 'Freemium' : 'Free';
+
+  const setPricing = (next: 'Paid' | 'Freemium' | 'Free') => {
+    if (next === pricing) return;
+    if (next === 'Paid') {
+      set({
+        isFree: false,
+        amount: form.amount === '0.00' ? '' : form.amount,
+        billingFrequency: 'Monthly',
+        autoRenewal: form.autoRenewal === 'N/A' ? 'On' : form.autoRenewal,
+      });
+      return;
+    }
+    set({ isFree: true, amount: '0.00', billingFrequency: next, nextBillingDate: '', autoRenewal: 'N/A' });
+    setErrors((prev) => { const c = { ...prev }; delete c.amount; delete c.nextBillingDate; return c; });
   };
 
   // Same rule as renews_automatically() in the backend's devportal/billing.py
@@ -232,24 +238,30 @@ export default function SubscriptionFormModal({ isOpen, onClose, onSave, subscri
               </div>
             </div>
 
-            {/* Free service toggle */}
-            <label className="flex items-center gap-3 p-3 bg-zinc-900/50 border border-zinc-800/60 rounded-lg cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={Boolean(form.isFree)}
-                onChange={(e) => toggleFree(e.target.checked)}
-                className="w-4 h-4 rounded border-zinc-700 bg-zinc-900 accent-emerald-500 cursor-pointer"
-              />
-              <div>
-                <span className="text-[13px] font-medium text-white">Free service / free tier</span>
-                <span className="block text-[11px] text-white/40">No billing — zeros out amount and sets auto-renewal to N/A</span>
+            {/* Pricing type */}
+            <div>
+              <Label required>Pricing</Label>
+              <div className="grid grid-cols-3 gap-2" role="group" aria-label="Pricing">
+                {([
+                  ['Paid', 'Fixed or regular bill'],
+                  ['Freemium', 'Free allowance, then pay by usage'],
+                  ['Free', 'Never billed'],
+                ] as const).map(([value, hint]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={pricing === value}
+                    onClick={() => setPricing(value)}
+                    className={`p-3 text-left border rounded-lg transition-colors ${
+                      pricing === value ? 'bg-zinc-800 border-zinc-500' : 'bg-zinc-900/50 border-zinc-800/60 hover:border-zinc-700'
+                    }`}
+                  >
+                    <span className="block text-[13px] font-medium text-white">{value}</span>
+                    <span className="block text-[11px] text-white/40">{hint}</span>
+                  </button>
+                ))}
               </div>
-              {form.isFree && (
-                <span className="ml-auto text-[11px] font-semibold px-2 py-0.5 rounded border border-emerald-500/30 bg-emerald-500/10 text-emerald-400">
-                  {form.currency === 'INR' ? '₹' : '$'}0.00
-                </span>
-              )}
-            </label>
+            </div>
 
             {/* Row 3: Amount + Currency + Billing frequency */}
             <div className="grid grid-cols-3 gap-4">
@@ -280,8 +292,13 @@ export default function SubscriptionFormModal({ isOpen, onClose, onSave, subscri
               </div>
               <div>
                 <Label required>Billing frequency</Label>
-                <select value={form.billingFrequency} onChange={(e) => set({ billingFrequency: e.target.value as BillingFrequency })} className={selectCls}>
-                  {FREQUENCY_OPTIONS.map((f) => <option key={f} value={f} className="bg-zinc-900">{f}</option>)}
+                <select
+                  value={form.billingFrequency}
+                  disabled={Boolean(form.isFree)}
+                  onChange={(e) => set({ billingFrequency: e.target.value as BillingFrequency })}
+                  className={`${selectCls} ${form.isFree ? 'opacity-50 cursor-not-allowed' : ''}`}
+                >
+                  {(form.isFree ? [form.billingFrequency] : FREQUENCY_OPTIONS).map((f) => <option key={f} value={f} className="bg-zinc-900">{f}</option>)}
                 </select>
               </div>
             </div>

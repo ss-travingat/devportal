@@ -3,7 +3,7 @@
 import React, { useState, useMemo } from 'react';
 import { Search, Filter, Edit2, Trash2, Eye, ExternalLink, Calendar, Plus } from 'lucide-react';
 import { Subscription } from '@/types/subscription';
-import { isFreeSubscription } from '@/lib/spend';
+import { isFreeSubscription, pricingTier } from '@/lib/spend';
 
 interface SubscriptionTableProps {
   subscriptions: Subscription[];
@@ -26,6 +26,9 @@ function statusClass(status: string): string {
   }
 }
 
+const FREEMIUM_BADGE =
+  'inline-flex items-center px-2 py-0.5 rounded text-[10px] font-sans font-semibold bg-sky-500/10 text-sky-400 border border-sky-500/20';
+
 function Amount({ item }: { item: Subscription }) {
   if (item.liveCost) {
     return (
@@ -34,9 +37,11 @@ function Amount({ item }: { item: Subscription }) {
         <span className={`block text-[10px] font-sans mt-0.5 ${item.liveCost.error ? 'text-amber-400' : 'text-white/40'}`}>
           {item.liveCost.error ? 'may be out of date' : 'so far this period'}
         </span>
+        {pricingTier(item) === 'FREEMIUM' && <span className={`${FREEMIUM_BADGE} mt-1`}>Freemium</span>}
       </>
     );
   }
+  if (pricingTier(item) === 'FREEMIUM') return <span className={FREEMIUM_BADGE}>Freemium</span>;
   if (isFreeSubscription(item)) {
     return (
       <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
@@ -77,11 +82,8 @@ export default function SubscriptionTable({
         emailText.includes(query);
 
       const matchStatus = statusFilter === 'ALL' || sub.status === statusFilter;
-      const isFree = isFreeSubscription(sub);
       const matchTier =
-        tierFilter === 'ALL' ||
-        (tierFilter === 'PAID' && !isFree) ||
-        (tierFilter === 'FREE' && isFree);
+        tierFilter === 'ALL' || tierFilter === pricingTier(sub);
 
       return matchSearch && matchStatus && matchTier;
     });
@@ -137,7 +139,8 @@ export default function SubscriptionTable({
           >
             <option value="ALL">All Pricing</option>
             <option value="PAID">Paid Only</option>
-            <option value="FREE">Free Tier Only</option>
+            <option value="FREEMIUM">Freemium Only</option>
+            <option value="FREE">Free Only</option>
           </select>
           <select
             value={statusFilter}
