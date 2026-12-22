@@ -61,17 +61,40 @@ export default function MediaTestUploadModal({
     setError(null);
 
     try {
-      const formData = new FormData();
-      formData.append('file', file);
-
       const thumbnails: number[] = [];
       if (generateThumb720) thumbnails.push(720);
       if (generateThumb144) thumbnails.push(144);
-      formData.append('thumbnails', JSON.stringify(thumbnails));
 
-      const res = await fetch('/api/media-engine/assets', {
+      // The file goes straight to R2: Vercel refuses request bodies over 4.5 MB.
+      const contentType = file.type || 'application/octet-stream';
+      const presignRes = await fetch('/api/media-engine/test-upload', {
         method: 'POST',
-        body: formData,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ step: 'presign', contentType, size: file.size }),
+      });
+      const presign = await presignRes.json().catch(() => ({}));
+      if (!presignRes.ok || !presign.uploadUrl) {
+        throw new Error(presign.error || 'Could not get an upload URL');
+      }
+
+      const putRes = await fetch(presign.uploadUrl, {
+        method: 'PUT',
+        headers: { 'Content-Type': contentType },
+        body: file,
+      });
+      if (!putRes.ok) {
+        throw new Error(`Upload to storage failed (${putRes.status})`);
+      }
+
+      const res = await fetch('/api/media-engine/test-upload', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          step: 'process',
+          key: presign.key,
+          mediaType: contentType.startsWith('video/') ? 'VIDEO' : 'IMAGE',
+          thumbnails,
+        }),
       });
 
       const data = await res.json().catch(() => ({}));

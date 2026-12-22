@@ -17,6 +17,7 @@ export const DEV_SWITCHABLE_PATHS = [
   '/api/media',
   '/api/internal/devportal/media',
   '/api/profiles/orphans',
+  '/api/upload/presign', // the Media Engine test upload (test-upload route)
 ];
 
 export function isDevSwitchable(path: string): boolean {
