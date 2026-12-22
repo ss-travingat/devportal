@@ -20,12 +20,14 @@ import {
 } from 'lucide-react';
 import { MediaEngineUpload } from '@/types/media';
 import MediaLogsModal from './MediaLogsModal';
+import MediaEnvToggle, { MediaEnvBanner, useMediaEnv } from './media-engine/MediaEnvToggle';
 
 interface MediaPortalViewProps {
   initialUploads?: MediaEngineUpload[];
 }
 
 export default function MediaPortalView({ initialUploads = [] }: MediaPortalViewProps) {
+  const mediaEnv = useMediaEnv();
   const [uploads, setUploads] = useState<MediaEngineUpload[]>(initialUploads);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -443,6 +445,7 @@ export default function MediaPortalView({ initialUploads = [] }: MediaPortalView
 
   return (
     <div className="space-y-8">
+      <MediaEnvBanner />
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-zinc-800">
         <div>
@@ -451,11 +454,12 @@ export default function MediaPortalView({ initialUploads = [] }: MediaPortalView
             <span>Media Engine Image Optimizer</span>
           </h1>
           <p className="text-xs text-zinc-400 mt-1 max-w-2xl leading-relaxed">
-            Upload images directly to permanent Cloudflare R2 storage (<strong>travingat-assets</strong> bucket, <strong>assets/</strong> folder). Instant public CDN URLs are immediately ready to use anywhere. Optional PyVips AVIF compression available.
+            Upload images directly to permanent Cloudflare R2 storage (<strong>{mediaEnv === 'dev' ? 'travingat-dev' : 'travingat-assets'}</strong> bucket, <strong>assets/</strong> folder). Instant public CDN URLs are immediately ready to use anywhere. Optional PyVips AVIF compression available.
           </p>
         </div>
 
         <div className="flex items-center gap-2">
+          <MediaEnvToggle />
           <button
             type="button"
             onClick={refreshList}

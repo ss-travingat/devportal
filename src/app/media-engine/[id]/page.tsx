@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { EngineAsset } from '@/types/media';
 import { formatBytes, formatDate } from '@/lib/media-utils';
+import { MediaEnvBanner } from '@/components/media-engine/MediaEnvToggle';
 import {
   ArrowLeft,
   RotateCcw,
@@ -112,6 +113,7 @@ function MediaEngineAssetContent() {
         <AlertCircle className="w-12 h-12 text-red-400 mx-auto" />
         <h2 className="text-lg font-bold text-white">Asset not found</h2>
         <p className="text-xs text-zinc-400">{error || 'Could not locate asset.'}</p>
+        <p className="text-xs text-zinc-500">The Production / Dev switch on the Media Engine page decides which server is searched.</p>
         <Link
           href="/media-engine"
           className="inline-flex items-center gap-2 px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-white rounded-lg text-xs font-semibold"
@@ -137,6 +139,7 @@ function MediaEngineAssetContent() {
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 w-full">
+      <MediaEnvBanner />
       {/* Top Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-zinc-800">
         <div className="space-y-1">

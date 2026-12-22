@@ -17,6 +17,7 @@ import MediaOrphansTab from './MediaOrphansTab';
 import MediaBenchmarksTab from './MediaBenchmarksTab';
 import MediaJobDetailDrawer from './MediaJobDetailDrawer';
 import MediaTestUploadModal from './MediaTestUploadModal';
+import MediaEnvToggle, { MediaEnvBanner, useMediaEnv } from './MediaEnvToggle';
 import {
   Cpu,
   Layers,
@@ -35,6 +36,7 @@ type TabKey = 'queue' | 'assets' | 'recycle' | 'orphans' | 'benchmarks';
 
 export default function MediaEngineView() {
   const queryClient = useQueryClient();
+  const mediaEnv = useMediaEnv();
 
   // Active top tab
   const [activeTab, setActiveTab] = useState<TabKey>('queue');
@@ -588,6 +590,7 @@ export default function MediaEngineView() {
 
   return (
     <div className="space-y-8 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full" >
+      <MediaEnvBanner />
       {/* Top Banner & Control Center */}
       < div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-zinc-800" >
         <div>
@@ -632,12 +635,13 @@ export default function MediaEngineView() {
             </div>
           </div>
           <p className="text-sm text-zinc-400 mt-1.5">
-            Production image & video optimization pipeline, Celery background queues, and variant storage analytics.
+            {mediaEnv === 'dev' ? 'Dev server' : 'Production'} image & video optimization pipeline, Celery background queues, and variant storage analytics.
           </p>
         </div>
 
           {/* Global Toolbar Actions */}
           <div className="flex flex-wrap items-center gap-2.5">
+            <MediaEnvToggle />
             <button
               type="button"
               onClick={() => {

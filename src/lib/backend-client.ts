@@ -1,7 +1,14 @@
 import { cookies } from 'next/headers';
+import { MEDIA_ENV_COOKIE, isDevSwitchable, parseMediaEnv } from '@/lib/media-env';
 
 const BACKEND_URL = process.env.BACKEND_URL || 'http://127.0.0.1:8000';
 const DEVPORTAL_TOKEN = process.env.DEVPORTAL_API_TOKEN || '';
+
+// The dev server (Media Engine toggle). Its own token: dev's DEVPORTAL_API_TOKEN,
+// never production's. The browser's admin_session is a production session and
+// is never sent to dev; the proxy (src/proxy.ts) has already checked it.
+const DEV_BACKEND_URL = process.env.DEV_BACKEND_URL || 'https://dev-api.travingat.com';
+const DEV_DEVPORTAL_TOKEN = process.env.DEV_DEVPORTAL_API_TOKEN || '';
 
 export async function backendFetch(path: string, options: RequestInit = {}): Promise<Response> {
   let normalizedPath = path.startsWith('/') ? path : `/${path}`;
@@ -11,14 +18,23 @@ export async function backendFetch(path: string, options: RequestInit = {}): Pro
     normalizedPath = normalizedPath.replace('/api/media', '/api/media/');
   }
 
+  let cookieStore: Awaited<ReturnType<typeof cookies>> | null = null;
+  try {
+    cookieStore = await cookies();
+  } catch {
+    // cookies() unavailable outside request context (e.g. build time)
+  }
+
+  if (isDevSwitchable(normalizedPath) && parseMediaEnv(cookieStore?.get(MEDIA_ENV_COOKIE)?.value) === 'dev') {
+    return devFetch(normalizedPath, options);
+  }
+
   const url = `${BACKEND_URL}${normalizedPath}`;
   const headers = new Headers(options.headers || {});
 
-
   // Try to forward session cookies from the incoming browser request
   let hasSessionCookie = false;
-  try {
-    const cookieStore = await cookies();
+  if (cookieStore) {
     const adminSession = cookieStore.get('admin_session')?.value;
     const cmsSession = cookieStore.get('cms_session')?.value;
     const cookieParts: string[] = [];
@@ -31,8 +47,6 @@ export async function backendFetch(path: string, options: RequestInit = {}): Pro
         headers.set('Cookie', cookieParts.join('; '));
       }
     }
-  } catch {
-    // cookies() unavailable outside request context (e.g. build time)
   }
 
   // Supply the bearer token only for server-to-server calls where no session
@@ -46,4 +60,20 @@ export async function backendFetch(path: string, options: RequestInit = {}): Pro
     ...options,
     headers,
   });
+}
+
+async function devFetch(path: string, options: RequestInit): Promise<Response> {
+  if (!DEV_DEVPORTAL_TOKEN) {
+    return Response.json(
+      { error: 'The dev server is not set up in devportal (DEV_DEVPORTAL_API_TOKEN is missing).', is_offline: true },
+      { status: 503 }
+    );
+  }
+  const headers = new Headers(options.headers || {});
+  // Production cookies never go to dev.
+  headers.delete('Cookie');
+  headers.set('Authorization', `Bearer ${DEV_DEVPORTAL_TOKEN}`);
+  // Cloudflare refuses some default client User-Agents.
+  if (!headers.has('User-Agent')) headers.set('User-Agent', 'TravingatDevportal/1.0');
+  return fetch(`${DEV_BACKEND_URL}${path}`, { ...options, headers });
 }
