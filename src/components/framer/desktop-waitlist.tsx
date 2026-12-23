@@ -130,7 +130,7 @@ function useWaitlistForm(apiUrl: string) {
       let responseMessage = "";
       try {
         const parsed = responseText ? JSON.parse(responseText) : null;
-        responseMessage = parsed?.error || parsed?.message || "";
+        responseMessage = parsed?.error || parsed?.message || parsed?.email?.[0] || "";
       } catch {
         // Not JSON (e.g. an HTML error page): never show it to the visitor.
       }

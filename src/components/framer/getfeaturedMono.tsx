@@ -558,6 +558,7 @@ async function checkLinkExists(url: string): Promise<string> {
         const res = await fetch(APP_URL + "/api/check-link", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
+            credentials: "include", // the API only checks links for signed-in people
             body: JSON.stringify({ url }),
         })
         const data = await res.json()
