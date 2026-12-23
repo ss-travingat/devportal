@@ -2,26 +2,27 @@
 
 import dynamic from 'next/dynamic';
 
-// Same relative endpoint the landing app's own proxy exposes (src/app/api/[...path]/route.ts
-// in travingat-landing rewrites /api/* to BACKEND_URL) — pointed at app.travingat.com so the
-// waitlist bars post exactly where they do when live on the Framer site.
-const WAITLIST_API_URL = 'https://app.travingat.com/api/waitlist';
+// The landing app's own proxy (src/app/api/[...path]/route.ts in travingat-landing)
+// rewrites /api/* to its backend, so the waitlist bars post exactly where they do
+// when live on the Framer site: app.travingat.com, or dev.travingat.com when the
+// Production / Dev switch is on Dev.
 
 const Waitlist = dynamic(() => import('./Waitlist'), { ssr: false });
 const DesktopWaitlist = dynamic(() => import('./desktop-waitlist'), { ssr: false });
 const MobileWaitlist = dynamic(() => import('./mobile-waitlist'), { ssr: false });
 const GetFeatured = dynamic(() => import('./getfeaturedMono'), { ssr: false });
 
-export default function FramerPreview({ slug }: { slug: string }) {
+export default function FramerPreview({ slug, appUrl }: { slug: string; appUrl: string }) {
+  const waitlistApiUrl = `${appUrl}/api/waitlist`;
   switch (slug) {
     case 'waitlist':
-      return <Waitlist apiUrl={WAITLIST_API_URL} />;
+      return <Waitlist apiUrl={waitlistApiUrl} />;
     case 'desktop-waitlist':
-      return <DesktopWaitlist apiUrl={WAITLIST_API_URL} />;
+      return <DesktopWaitlist apiUrl={waitlistApiUrl} />;
     case 'mobile-waitlist':
-      return <MobileWaitlist apiUrl={WAITLIST_API_URL} />;
+      return <MobileWaitlist apiUrl={waitlistApiUrl} />;
     case 'get-featured':
-      return <GetFeatured />;
+      return <GetFeatured appUrl={appUrl} />;
     default:
       return null;
   }

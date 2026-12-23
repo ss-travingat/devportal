@@ -578,3 +578,5 @@ flowchart LR
 
 **Devportal's Production / Dev switch.** The Media Engine and Media Portal pages have a switch at the top. Set to **Dev**, devportal sends only the media calls (`/api/media`, `/api/internal/devportal/media`, `/api/profiles/orphans`, `/api/upload/presign`) to `dev-api.travingat.com`, signed with the dev service token (`DEV_DEVPORTAL_API_TOKEN` in Vercel). Your production sign-in is checked first and is never sent to dev. Sign-in, Service Payments and everything else always use production. Details: [Media Engine](/tech-docs/Media-Engine).
 
+The **Framer component previews** (Waitlist bars, Get Featured) have the same switch. They call the app straight from the browser, so on **Dev** they talk to `dev.travingat.com` and sign-ups, applications and emails go to the dev database. On **Production** anything submitted there is real.
+

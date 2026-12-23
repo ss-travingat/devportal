@@ -25,7 +25,7 @@ function setMediaEnv(env: MediaEnv) {
   window.location.reload();
 }
 
-/** Production / Dev switch for the Media Engine pages. */
+/** Production / Dev switch for the Media Engine pages and the Framer component previews. */
 export default function MediaEnvToggle() {
   const env = useMediaEnv();
   const option = (value: MediaEnv, label: string, Icon: typeof Server, active: string) => (
@@ -37,7 +37,7 @@ export default function MediaEnvToggle() {
       className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
         env === value ? active : 'text-zinc-400 hover:text-white'
       }`}
-      title={value === 'dev' ? 'Show the dev server (dev-api.travingat.com)' : 'Show production (api.travingat.com)'}
+      title={value === 'dev' ? 'Use the dev server (dev.travingat.com, dev-api.travingat.com)' : 'Use production (app.travingat.com, api.travingat.com)'}
     >
       <Icon className="w-3.5 h-3.5" />
       {label}
@@ -51,10 +51,18 @@ export default function MediaEnvToggle() {
   );
 }
 
-/** Shown on every Media Engine page while the toggle is on Dev. */
-export function MediaEnvBanner() {
+/** Shown on every page with the toggle while it is on Dev. */
+export function MediaEnvBanner({ children }: { children?: React.ReactNode }) {
   const env = useMediaEnv();
   if (env !== 'dev') return null;
+  if (children) {
+    return (
+      <div className="flex items-center gap-2 px-4 py-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-200 text-sm">
+        <FlaskConical className="w-4 h-4 shrink-0" />
+        <span>{children}</span>
+      </div>
+    );
+  }
   return (
     <div className="flex items-center gap-2 px-4 py-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-200 text-sm">
       <FlaskConical className="w-4 h-4 shrink-0" />

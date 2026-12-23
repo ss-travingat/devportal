@@ -8,13 +8,16 @@
 // GetFeaturedStatusStep). When one of those changes, port the change here.
 //
 // Self-contained — paste this whole file into a new Framer code component.
-// Talks to https://app.travingat.com; images, fonts and flag icons load from
+// Talks to https://app.travingat.com (or the optional appUrl prop); images, fonts and flag icons load from
 // CDNs, so nothing else needs installing in Framer.
 import React, { useState, useRef, useEffect, useLayoutEffect, useId } from "react"
 import { createPortal } from "react-dom"
 
 // The Framer site lives on a different origin, so every call goes to the app.
-const APP_URL = "https://app.travingat.com"
+// Always production on Framer. devportal's preview passes appUrl (e.g. the dev
+// server, https://dev.travingat.com) to try the flow without touching production.
+const DEFAULT_APP_URL = "https://app.travingat.com"
+let APP_URL = DEFAULT_APP_URL
 // "Explore profiles" goes to the marketing site, not the app's old /featured-profiles.
 const PROFILES_URL = "https://travingat.com/profiles"
 const CDN_ASSETS = "https://cdn.travingat.com/landingpage-assets"
@@ -22,7 +25,7 @@ const CDN_ASSETS = "https://cdn.travingat.com/landingpage-assets"
 // Same images the app page shows. They aren't on the CDN, so they come through
 // the app's own image optimizer (exactly what next/image serves on /get-featured).
 const appImage = (path: string, width = 384) =>
-    `${APP_URL}/_next/image?url=${encodeURIComponent(path)}&w=${width}&q=75`
+    `${DEFAULT_APP_URL}/_next/image?url=${encodeURIComponent(path)}&w=${width}&q=75`
 const statusIcon = (name: string) => appImage("/icons/get-featured/" + name + ".png")
 const EMAIL_ICON = statusIcon("email")
 const ERROR_ICON = appImage("/images/errors/something-went-wrong.png", 750)
@@ -427,7 +430,14 @@ const approvedStatusFrom = (data: any): { variant: StatusVariant | "start"; hand
     return { variant: "continue" }
 }
 
-const BUILDER_URL = APP_URL + "/get-featured/create"
+let BUILDER_URL = APP_URL + "/get-featured/create"
+
+// Points every API call and app link at another copy of the app. Images stay
+// on production (they are the same everywhere).
+function useAppUrl(appUrl?: string) {
+    APP_URL = appUrl || DEFAULT_APP_URL
+    BUILDER_URL = APP_URL + "/get-featured/create"
+}
 
 const fetchApprovedStatus = () =>
     fetch(APP_URL + "/api/get-featured/prefill", { credentials: "include" })
@@ -2852,6 +2862,7 @@ const CSS = `
  * @framerIntrinsicWidth 448
  */
 export default function FramerFrontend(props) {
+    useAppUrl(props.appUrl)
     return (
         <div className="tf-root" style={props.style}>
             <style dangerouslySetInnerHTML={{ __html: CSS }} />
