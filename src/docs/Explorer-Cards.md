@@ -3,7 +3,7 @@ title: Explorer Cards — Shareable Travel Passport
 description: How a traveler creates, edits and shares an Explorer Card, what the card stores versus what it reads from the user, and how card and profile photos and countries relate.
 category: Product
 author: Travingat Engineering
-updatedAt: 2026-12-23
+updatedAt: 2026-12-24
 ---
 
 # Explorer Cards — Shareable Travel Passport
@@ -43,7 +43,7 @@ The username is the card's public link, `travingat.com/c/<username>`: lowercase,
 - The field checks availability as you type (`GET /api/explorercard/check-username`). A name taken by someone else in the meantime is refused at save (409, `reason: taken`) and the form goes back to step 2.
 - **Cooldown:** a username can change once every **14 days**. The field says so gently ("Pick one you love. You can change it once every 14 days."). During the cooldown it is locked (white text and a lock icon, like the email) and says when it can change ("You can change it again on Jan 6."). A change inside the cooldown is refused (409, `reason: cooldown`, `changeable_at`). Admins aren't limited. The same 14 days apply to a **live profile's** username (Get Featured), counted separately.
 - The back of the 3D card shows `@username` (the name, for a card that has none).
-- Cards made before 2026-12-23 had no username. On release, the 31 whose owner had a profile username were given it (see the [Production Changelog](/tech-docs/Changelog)). The rest get one when their owner saves the card. A card without a username has no public link, and the profile's About tab shows no "My explorer card".
+- Cards made before 2026-12-23 had no username. On release, the 31 whose owner had a profile username were given it (see the [Production Changelog](/changelog)). The rest get one when their owner saves the card. A card without a username has no public link, and the profile's About tab shows no "My explorer card".
 
 Each person has **one card**. Coming back to create one opens the existing card for editing (`/edit/explorercard`).
 

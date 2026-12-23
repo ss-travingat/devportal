@@ -10,6 +10,10 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: "/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" }] }];
   },
+  // The changelog used to be one Tech Docs page.
+  async redirects() {
+    return [{ source: "/tech-docs/Changelog", destination: "/changelog", permanent: false }];
+  },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

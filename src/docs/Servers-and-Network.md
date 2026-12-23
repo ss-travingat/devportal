@@ -3,7 +3,7 @@ title: Servers & Network
 description: The three production servers, the dev server and Vercel, how Cloudflare and WireGuard join them, the firewalls, where the Media Engine runs, monitoring, deploys, and what breaks when one piece is down.
 category: Architecture
 author: Travingat Engineering
-updatedAt: 2026-12-23
+updatedAt: 2026-12-24
 ---
 
 # Servers & Network
@@ -474,7 +474,7 @@ flowchart TB
     Push2["git push (devportal)"] --> Vercel["Vercel builds and deploys"]
 ```
 
-- **Release:** `git tag v0.1.2 origin/main && git push origin v0.1.2`, in each repo you want released, with the next version number (`v0.1.x` for fixes, `v0.x` for features). Each release is recorded in the [Production Changelog](/tech-docs/Changelog). A tag on a commit that isn't on `main` fails `release-check`.
+- **Release:** `git tag v0.1.2 origin/main && git push origin v0.1.2`, in each repo you want released, with the next version number (`v0.1.x` for fixes, `v0.x` for features). Each release is recorded in the [Production Changelog](/changelog). A tag on a commit that isn't on `main` fails `release-check`.
 - **Order matters for the backend:** main deploys first, so migrations run before the media workers start on the new code.
 - The media, load-test and dev servers have **no GitHub access** (the org disables deploy keys): CI copies each commit there with rsync, and a `REVISION` file names the commit.
 - `deploy-media` runs only on a tag and when the repo variable `MEDIA_SERVER_ENABLED=true`.

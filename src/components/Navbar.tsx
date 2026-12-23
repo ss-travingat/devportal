@@ -16,6 +16,7 @@ import {
   PanelLeftClose,
   ChevronRight,
   Component,
+  History,
 } from 'lucide-react';
 import BrandLogo from './BrandLogo';
 import { useMobileNav } from './MobileNavContext';
@@ -27,6 +28,7 @@ const navItems = [
   { href: '/media-portal', label: 'Media Portal', icon: Film },
   { href: '/service-payments', label: 'Services', icon: CreditCard },
   { href: '/tech-docs', label: 'Tech Docs', icon: BookOpen },
+  { href: '/changelog', label: 'Changelog', icon: History },
   { href: '/framer-components', label: 'Framer Components', icon: Component },
 ];
 

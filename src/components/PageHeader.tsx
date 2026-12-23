@@ -62,6 +62,9 @@ export default function PageHeader() {
   const isServicePayments = pathname.startsWith('/service-payments');
   const isTechDocs = pathname.startsWith('/tech-docs');
 
+  const isChangelog = pathname.startsWith('/changelog');
+  const changelogVersion = isChangelog ? pathname.split('/')[2] : undefined;
+
   const docSlug = isTechDocs && pathname.split('/')[2] ? decodeURIComponent(pathname.split('/')[2]) : null;
   const mediaEngineSub = isMediaEngine && pathname.split('/')[2] ? decodeURIComponent(pathname.split('/')[2]) : null;
   // "0-Tech-Stack-Glance" -> "Tech Stack Glance" (the leading number is only for file ordering)
@@ -128,6 +131,25 @@ export default function PageHeader() {
               </>
             ) : (
               <span className={CURRENT}>Tech Documentation</span>
+            )}
+          </>
+        )}
+
+        {isChangelog && (
+          <>
+            <Sep hideOnMobile />
+            {changelogVersion ? (
+              <>
+                <Link href="/changelog" className={LINK}>
+                  Changelog
+                </Link>
+                <Sep />
+                <span className={CURRENT}>
+                  {changelogVersion === 'unreleased' ? 'Unreleased' : changelogVersion}
+                </span>
+              </>
+            ) : (
+              <span className={CURRENT}>Changelog</span>
             )}
           </>
         )}

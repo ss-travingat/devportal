@@ -3,7 +3,7 @@ title: Runbook — Troubleshooting, Restore & Server Migration
 description: Step-by-step procedures for when something is down, for restoring the database from a backup, and for moving one service or the whole stack to another server.
 category: Operations
 author: Travingat Engineering
-updatedAt: 2026-12-23
+updatedAt: 2026-12-24
 ---
 
 # Runbook — Troubleshooting, Restore & Server Migration
@@ -42,7 +42,7 @@ Use this page when production is down, when you need to restore the database, or
 | Health checks                      | `https://api.travingat.com/api/health`, `https://app.travingat.com/api/health`; admin from the load-test server: `curl http://127.0.0.1:3000/api/health` (the public URL is behind Cloudflare Access)                                                                                                                                                                              |
 | Redeploy without a code change     | GitHub → repo → **Actions → Deploy … → Run workflow**: pick a release tag (`v…`) to redeploy production; on `main` it redeploys dev
 | devportal                          | Vercel (not on the server)                                                                                                                                                                                                                                                                                                                                                         |
-| Release to production              | Push to `main` deploys only the dev server. Then, per repo: `git tag v0.1.2 origin/main && git push origin v0.1.2` (next version number: `v0.1.x` for fixes, `v0.x` for features). Then add it to the [Production Changelog](/tech-docs/Changelog) |
+| Release to production              | Push to `main` deploys only the dev server. Then, per repo: `git tag v0.1.2 origin/main && git push origin v0.1.2` (next version number: `v0.1.x` for fixes, `v0.x` for features). Then add it to the [Production Changelog](/changelog) |
 | Dev server                         | `dev.`, `dev-api.`, `dev-admin.travingat.com`; IP in the `DEV_SSH_HOST` secret, same SSH key. Stack in `/root/travingat/dev-stack` (compose project `travingat-dev`, containers end in `-dev`), secrets in `.env` and `env/*.env` there. Health: `https://dev-api.travingat.com/api/health`. See §1.15 |
 
 ---
@@ -592,3 +592,27 @@ docker exec travingat-backend python scripts/verify_db_parity.py \
 - Write down what happened, how it was found and what fixed it, and link it here if it's likely to happen again.
 - If data was restored, tell the team what time the data was restored to.
 - Delete scratch databases and old manual dumps you no longer need. Keep at least the most recent good one.
+
+## 5. Add a release to the changelog
+
+The [Changelog](/changelog) has one file per version in `src/docs/changelog/` in the devportal repo. The index, tabs, filters and pages are built from those files, so adding a file is all it takes.
+
+1. Release first: tag each repo that changed with the next version (`v0.1.x` for fixes, `v0.x` for new features), backend first when landing or admin need its new API.
+2. Copy `unreleased.md` to `<version>.md` and fill in the block at the top: `version`, `released` (`"2026-12-24 01:55"`, IST), a one-line `summary`, and the released commit for `backend`, `landing` and `admin` (`""` for a repo that didn't change). Keep the quotes.
+3. Empty `unreleased.md` down to its `version: Unreleased` block.
+4. Put each change under `## New`, `## Changed`, `## Fixed`, `## Data changes on production` or `## Behind the scenes`, as a `### Title` with a `Tags:` line below it, then the text:
+
+   ```markdown
+   ## Fixed
+
+   ### Admin error messages are readable
+
+   Tags: Admin, Error messages
+
+   What changed, for someone using Travingat.
+   ```
+
+5. Reuse the tags already in the changelog's Feature filter where one fits. A new tag shows up there by itself.
+6. End with `## Commits`, a table of repo, commit and change: `git log --oneline <previous tag>..<new tag>` in each repo.
+
+Write each entry for someone using Travingat ("the field is locked and shows the date"), not as a commit message. Keep the technical detail in the commits table.
