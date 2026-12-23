@@ -3,7 +3,7 @@ title: Production Changelog
 description: Every release to production, newest first. What changed for people using Travingat, which commits went out in each repo, and any data changes made on the production database.
 category: Operations
 author: Travingat Engineering
-updatedAt: 2026-12-23
+updatedAt: 2026-12-24
 ---
 
 # Production Changelog
@@ -12,6 +12,7 @@ This page lists what reached **production** (app.travingat.com, admin.travingat.
 
 | Version | Released | Backend | Landing | Admin | Summary |
 | :--- | :--- | :--- | :--- | :--- | :--- |
+| v0.1.4 | 2026-12-24 01:55 | (not changed) | (not changed) | `fa792f0` | Admin shows a short error message instead of a page of HTML |
 | v0.1.3 | 2026-12-23 19:38 | `df6e96b` | (not changed) | (not changed) | Backend security check green again (Pillow advisory skipped until a fix ships). Nothing changes for people using Travingat |
 | v0.1.2 | 2026-12-23 19:19 | `67e591c` | `82ac246` | `633c381` | CI test timeout fix; release-tag docs. Nothing changes for people using Travingat |
 | v0.1.1 | 2026-12-23 18:43 | (not changed) | `f96289d` | `2eb3248` | SVG photos refused with a clear message, not "Connection Hiccup" |
@@ -22,6 +23,22 @@ This page lists what reached **production** (app.travingat.com, admin.travingat.
 ## Unreleased
 
 On `main` and the dev server, not yet in production. Nothing yet.
+
+---
+
+## v0.1.4
+
+**Released:** 2026-12-24, 01:55 IST · admin only (backend stayed on v0.1.3, landing on v0.1.2). No migrations.
+
+### Fixed
+
+- **Admin error messages are readable.** When the server answered with an HTML error page, admin could show that page's code as the error. It now shows a short message with the status, such as "Request failed (HTTP 500)". The profile editor no longer shows HTML either, and still says when a username is already taken.
+
+### Commits
+
+| Repo | Commit | Change |
+| :--- | :--- | :--- |
+| Admin | `fa792f0` | Never show an HTML error page as an error message |
 
 ---
 
