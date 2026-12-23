@@ -3,7 +3,7 @@ title: Runbook — Troubleshooting, Restore & Server Migration
 description: Step-by-step procedures for when something is down, for restoring the database from a backup, and for moving one service or the whole stack to another server.
 category: Operations
 author: Travingat Engineering
-updatedAt: 2026-12-19
+updatedAt: 2026-12-23
 ---
 
 # Runbook — Troubleshooting, Restore & Server Migration
@@ -40,8 +40,10 @@ Use this page when production is down, when you need to restore the database, or
 | Backups in R2                      | bucket `travingat-db-backups`: `backups/hourly/db_backup_travingat_prod_<YYYYMMDD_HHMMSS>.dump` (24 h) and `backups/daily/travingat_prod_<YYYYMMDD>.dump` (30 days)                                                                                                                                                                                                                |
 | Manual dumps                       | `~/backups/` on the server                                                                                                                                                                                                                                                                                                                                                         |
 | Health checks                      | `https://api.travingat.com/api/health`, `https://app.travingat.com/api/health`; admin from the load-test server: `curl http://127.0.0.1:3000/api/health` (the public URL is behind Cloudflare Access)                                                                                                                                                                              |
-| Redeploy without a code change     | GitHub → repo → **Actions → Deploy … → Run workflow**                                                                                                                                                                                                                                                                                                                              |
+| Redeploy without a code change     | GitHub → repo → **Actions → Deploy … → Run workflow**: pick a release tag (`v…`) to redeploy production; on `main` it redeploys dev
 | devportal                          | Vercel (not on the server)                                                                                                                                                                                                                                                                                                                                                         |
+| Release to production              | Push to `main` deploys only the dev server. Then, per repo: `git tag v2026.12.23 origin/main && git push origin v2026.12.23` (second one that day: `v2026.12.23.2`) |
+| Dev server                         | `dev.`, `dev-api.`, `dev-admin.travingat.com`; IP in the `DEV_SSH_HOST` secret, same SSH key. Stack in `/root/travingat/dev-stack` (compose project `travingat-dev`, containers end in `-dev`), secrets in `.env` and `env/*.env` there. Health: `https://dev-api.travingat.com/api/health`. See §1.15 |
 
 ---
 
@@ -188,10 +190,13 @@ why migrations must be additive: add columns and tables in one release, drop the
 Preferred: on your machine, revert the bad commit and push. The normal deploy then runs.
 
 ```bash
-git revert <bad-sha> && git push origin main
+git revert <bad-sha> && git push origin main      # goes to dev first
+git tag v2026.12.23.2 origin/main && git push origin v2026.12.23.2   # then release it
 ```
 
-Emergency, on the server (the next push to `main` will overwrite this):
+Or re-release the last good tag: Actions → Deploy Backend → Run workflow, choose that tag.
+
+Emergency, on the server (the next release tag will overwrite this):
 
 ```bash
 cd /root/travingat/backend
@@ -206,7 +211,7 @@ If the bad release ran a **migration**, rolling the code back does not undo it. 
 
 ### 1.8 devportal down
 
-devportal is on Vercel. Check its deployment in the Vercel dashboard. If its pages load but show no data, the backend is down (§1.4), or the Vercel env vars `BACKEND_URL` / `DEVPORTAL_API_TOKEN` are wrong.
+devportal is on Vercel. Check its deployment in the Vercel dashboard. If its pages load but show no data, the backend is down (§1.4), or the Vercel env vars `BACKEND_URL` / `DEVPORTAL_API_TOKEN` are wrong. If only the **Dev** side of the Media Engine switch is empty or says 503: the dev server is down (§1.15), or the Vercel env var `DEV_DEVPORTAL_API_TOKEN` is missing or no longer matches `DEVPORTAL_API_TOKEN` in the dev server's `env/backend.env`. Switch back to **Production** to carry on.
 
 ### 1.9 Profile edits don't appear on the site
 
@@ -298,6 +303,20 @@ flowchart TD
 - **WireGuard:** on each server, `wg show` should list both peers with a recent handshake. `systemctl restart wg-quick@wg0` restarts the link. Docker on main and media starts after `wg0`; if Postgres or Redis on main came up before the link did, `docker compose -f docker-compose.prod.yml up -d db redis` re-binds them (ports on `10.8.0.1`).
 - **Fall back to main** if the media server can't come back soon: set `MEDIA_SERVER=shared` in `/root/travingat/backend/.env.prod` **and** `~/.env.backend` on main, then redeploy the backend (Actions → Deploy → Run workflow). Main's own `travingat-celery-image` and `travingat-celery-thumbnail` start and take the queue (about 50 photos a minute). Switch back to `remote` once the media server is healthy.
 - **Admin also uses WireGuard:** if admin says it can't reach the API, run `curl http://10.8.0.1:8000/api/health` on the load-test server.
+
+### 1.15 Dev server
+
+Nothing public depends on it: production keeps working whatever happens here.
+
+| Symptom                                       | Check                                                                                                                                                                                                       |
+| :-------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dev.` / `dev-api.` / `dev-admin.` give 1033 or 502 | On the dev server: `systemctl status cloudflared`, then `docker ps` (9 containers, all `-dev`). `cd /root/travingat/dev-stack && docker compose up -d` starts anything that stopped                       |
+| The "Deploy … to dev" job fails at SSH        | The `DEV_SSH_HOST` / `DEV_SSH_KNOWN_HOSTS` secrets. If the server was reinstalled, its host key changed: `ssh-keyscan -t ed25519 <ip>`, check the fingerprint on the server itself, update the secret       |
+| The job fails in `deploy-dev.sh`              | Read the job log; on the server `docker compose logs --tail 100 backend` (or `landing`, `admin`). The script waits up to 30 minutes if another repo's deploy is running                                      |
+| Dev has old code                              | `cat /root/travingat/dev-stack/src/<repo>/REVISION` shows the deployed commit. Redeploy: Actions → Deploy … → Run workflow on `main`, or by hand (`backend/deploy/dev/push-code.sh`, then `./deploy-dev.sh`) |
+| Disk filling up                               | `docker system df`; `docker image prune -f` removes old builds                                                                                                                                              |
+
+Dev's secrets live only on the server (`.env`, `env/backend.env`, `env/landing.env`, `env/admin.env`). `gen-env.sh` writes them only when they are missing, so it never overwrites hand-added values (Gmail, Sentry, R2 dev key). Its R2 key can reach only `travingat-dev` and `travingat-dev-db-backups`: keep it that way, and never put other production keys on dev.
 
 ---
 

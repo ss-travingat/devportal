@@ -3,7 +3,7 @@ title: Architecture — Production Infrastructure
 description: How Travingat runs in production — services and domains, the Contabo host and its containers, the database and backups, storage buckets, background jobs, and security settings.
 category: Architecture
 author: Travingat Engineering
-updatedAt: 2026-12-21
+updatedAt: 2026-12-23
 ---
 
 # Architecture — Production Infrastructure
@@ -65,9 +65,9 @@ flowchart LR
 | `devportal`         | `devportal.travingat.com` | Vercel                                             | Next.js 16.4, React 19.3, Tailwind 4, Mermaid 12               | Media Engine dashboards, service-cost tracking, these docs                            |
 | `backend`           | `api.travingat.com`       | Main server (photo processing on the media server) | Python 3.11, Django 5.2.20, DRF 3.18, gunicorn 23 + Uvicorn workers, Channels 4.3 | All APIs and business rules, WebSockets, Celery jobs, media processing, backups       |
 
-**Deploys.** A push to `main` deploys each app:
+**Deploys.** A push to `main` runs the checks and deploys that app to the **dev server** (dev.travingat.com, dev-api., dev-admin.; its own database, Redis and secrets). **Production gets only release tags**: `git tag v2026.12.23 origin/main && git push origin v2026.12.23`, per repo; a tag whose commit is not on `main` is refused. For production:
 
-- **Backend:** GitHub Actions (on the runners on the load-test server) runs `ruff`, `manage.py check` and the Django test suite (against a throwaway Postgres service), then SSHes to main, resets to `origin/main` and runs `scripts/deploy_production.sh`: migrations run once in a throwaway `backend-release` container, the new API must turn healthy or it is rolled back to `travingat-backend:previous`, and only then are the workers restarted. A second job, `deploy-media`, then copies the same commit to the media server with rsync and runs `scripts/deploy_media.sh` (only when the repo variable `MEDIA_SERVER_ENABLED=true`).
+- **Backend:** GitHub Actions (on the runners on the load-test server) runs `ruff`, `manage.py check` and the Django test suite (against a throwaway Postgres service), then SSHes to main, resets to the tagged commit and runs `scripts/deploy_production.sh`: migrations run once in a throwaway `backend-release` container, the new API must turn healthy or it is rolled back to `travingat-backend:previous`, and only then are the workers restarted. A second job, `deploy-media`, then copies the same commit to the media server with rsync and runs `scripts/deploy_media.sh` (only when the repo variable `MEDIA_SERVER_ENABLED=true`).
 - **Landing:** GitHub Actions typechecks and builds, then deploys to the main server.
 - **Admin:** GitHub Actions typechecks and builds, then copies the commit to the load-test server with rsync (that server has no GitHub access) and rebuilds the container there.
 - **Devportal:** Vercel builds and deploys it from GitHub.
@@ -115,6 +115,19 @@ Three servers since 2026-12-17, joined by a WireGuard full mesh (main `10.8.0.1`
 | GitHub Actions runners                                                                 | CI for all repos (label `travingat-ci`, systemd services, not containers), and the load generator during load tests                                                 |
 
 Its own `cloudflared` tunnel serves `admin.`, `grafana.` and `status.travingat.com`. Main's firewall (`travingat-edge-firewall`, chain `TRAVINGAT-TOOLS`) lets this server open only the API and exporter ports on main, never Postgres, Redis or SSH, because it also runs CI jobs.
+
+**Dev server** (since 2026-12-22; 6 vCPU, 11 GB; not on WireGuard). A small copy of the whole app for testing, compose project `travingat-dev` in `/root/travingat/dev-stack`, built from `backend/deploy/dev/compose.yml`. Every push to `main` deploys there; production gets only release tags.
+
+| Container                                                  | Role                                                                                       | Resource limit |
+| :--------------------------------------------------------- | :----------------------------------------------------------------------------------------- | :------------- |
+| `travingat-backend-dev`                                    | Django API at `dev-api.travingat.com` (gunicorn, 2 workers)                                | 2 CPU, 1.5 GB  |
+| `travingat-landing-dev`, `travingat-admin-dev`             | `dev.travingat.com` and `dev-admin.travingat.com`                                          | 1.5 CPU, 1.5 GB / 1 CPU, 1 GB |
+| `travingat-worker-media-dev`                               | `images`, `images-bulk`, `thumbnails` and `videos` queues, 2 processes                     | 1.5 CPU, 2 GB  |
+| `travingat-worker-general-dev`, `travingat-beat-dev`       | `maintenance` and `email` queues, 2 processes; the schedule                                | 1 CPU, 1 GB / 0.25 CPU, 256 MB |
+| `travingat-db-dev`, `travingat-redis-dev`                  | Its own Postgres 18 (`travingat_dev`) and Redis (`maxmemory 256mb`, `noeviction`)          | 2 CPU, 2 GB / 512 MB |
+| `nginx-proxy-dev`                                          | Routes the three dev hostnames, on `127.0.0.1:80` for its own Cloudflare tunnel            | none set       |
+
+Dev uses its own R2 buckets (`travingat-dev`, `travingat-dev-db-backups`) through a key that can reach nothing else. It shares two things with production on purpose: the Gmail account for email (capped at 100 a day) and the Sentry project (events tagged `environment=dev`). Details: [Servers & Network](/tech-docs/Servers-and-Network#12-dev-server).
 
 No `videos` worker is running in production. That is fine while video upload is disabled in the product, but `travingat-media-video` must be started on the media server before video is switched on.
 

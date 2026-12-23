@@ -1,9 +1,9 @@
 ---
 title: Servers & Network
-description: The three production servers and Vercel, how Cloudflare and WireGuard join them, the firewalls, where the Media Engine runs, monitoring, deploys, and what breaks when one piece is down.
+description: The three production servers, the dev server and Vercel, how Cloudflare and WireGuard join them, the firewalls, where the Media Engine runs, monitoring, deploys, and what breaks when one piece is down.
 category: Architecture
 author: Travingat Engineering
-updatedAt: 2026-12-19
+updatedAt: 2026-12-23
 ---
 
 # Servers & Network
@@ -16,10 +16,11 @@ Travingat runs on **three Contabo servers** plus **Vercel**, with **Cloudflare**
 | **Media** (the Media Engine) | Photo processing only: turns every upload into AVIF and a thumbnail                                  | 8 vCPU AMD EPYC, 24 GB RAM, 450 GB NVMe | `10.8.0.2`        |
 | **Load-test** (tools)        | Admin dashboard, monitoring (Grafana, Prometheus, Loki, Uptime Kuma), CI runners, the load generator | 4 vCPU, 8 GB RAM                        | `10.8.0.3`        |
 | **Vercel**                   | The developer portal (`devportal.travingat.com`)                                                     | managed                                 | none              |
+| **Dev** (since 2026-12-22)   | A full copy of the app for testing: `dev.`, `dev-api.`, `dev-admin.travingat.com`. See [section 12](#12-dev-server) | 6 vCPU, 11 GB RAM, 193 GB disk          | none (not on it)  |
 
 The rule since 2026-12-17: **main runs only what the public app needs.** Anything internal goes on the load-test server, and photo work goes on the media server.
 
-Server IPs aren't written here: they are in each repo's `SSH_HOST` / `MEDIA_SSH_HOST` secrets. For the containers' resource limits and the deploy commands, see [Architecture](/tech-docs/Techstack) and the [Runbook](/tech-docs/Runbook).
+Server IPs aren't written here: they are in each repo's `SSH_HOST` / `MEDIA_SSH_HOST` / `DEV_SSH_HOST` secrets. For the containers' resource limits and the deploy commands, see [Architecture](/tech-docs/Techstack) and the [Runbook](/tech-docs/Runbook).
 
 ---
 
@@ -83,7 +84,7 @@ Cloudflare does seven jobs for us:
 | :------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **DNS**        | Every `*.travingat.com` name. Tunnel hostnames create their own proxied records: never add an `A` record pointing at a server's IP, which would bypass the tunnel                                                                                          |
 | **SSL**        | Terminates HTTPS for every host (free edge certificate). Behind it, the tunnels carry plain HTTP to the servers' loopback addresses                                                                                                                        |
-| **Tunnels**    | Two of them: main's serves `api.` and `app.`, the load-test server's serves `admin.`, `grafana.` and `status.`                                                                                                                                             |
+| **Tunnels**    | Three of them: main's serves `api.` and `app.`, the load-test server's serves `admin.`, `grafana.` and `status.`, the dev server's serves `dev.`, `dev-api.` and `dev-admin.`                                                                                                                                           |
 | **Access**     | Zero Trust login (one-time PIN, policy `Travingat team`, every 24 hours) in front of `admin.` and `devportal.`, with a bypass for `admin.travingat.com/api/health`. `app.` and `api.` are public                                                           |
 | **Worker**     | On `travingat.com`: Framer's own pages go to Framer; any other path (a username) redirects to `app.travingat.com/<username>`                                                                                                                               |
 | **R2 + CDN**   | Buckets `travingat` (photos, public at `cdn.travingat.com`), `travingat-assets` (Media Portal sandbox) and `travingat-db-backups` (private). No bandwidth fees                                                                                             |
@@ -255,7 +256,7 @@ flowchart TB
 - **Main** has no `ufw`. Its protection is layered: nginx-proxy listens on loopback only, and `travingat-edge-firewall` (a systemd service from the `travingat-loadtest` repo, `server/firewall/`) drops direct web connections and fences the load-test peer into chain `TRAVINGAT-TOOLS`. The load-test server is restricted because it also runs CI jobs. `systemctl stop travingat-edge-firewall` removes the rules if you suspect they are blocking something.
 - **Media** serves nothing: SSH and WireGuard only.
 - **Load-test** publishes admin, Grafana, Prometheus and Uptime Kuma on `127.0.0.1` for its own tunnel; Loki also listens on `10.8.0.3`.
-- **SSH** uses one deploy key on all three servers; password login is off.
+- **SSH** uses one deploy key on all four servers (dev included); password login is off. Dev also rate-limits SSH, except from the CI runner.
 
 ---
 
@@ -442,21 +443,29 @@ flowchart LR
 
 ## 9. Deploys
 
+Every push to `main` goes to the **dev server**. Only a **release tag** (`v2026.12.23`, on a commit of `main`) goes to production.
+
 ```mermaid
 flowchart TB
-    Push["git push to main"]
+    PushMain["git push origin main"]
+    PushTag["git push origin v2026.12.23\n(release tag, on main)"]
 
     subgraph GH["GitHub Actions (runners on the load-test server)"]
-        T["test: ruff, manage.py check,\nDjango tests, security scan"]
-        DM["deploy (backend)\nSSH to main, git reset,\ndeploy_production.sh"]
+        T["test: ruff, manage.py check,\nDjango tests, security scan\n(landing, admin: typecheck, build)"]
+        DD["deploy-dev\nrsync the commit to dev,\ndeploy-dev.sh for that app"]
+        RC["release-check:\ntag is on main"]
+        DM["deploy (backend)\nSSH to main, reset to the tag,\ndeploy_production.sh"]
         DMed["deploy-media\nrsync the commit,\ndeploy_media.sh"]
-        DL["landing: typecheck, build,\ndeploy to main"]
-        DA["admin: typecheck, build,\nrsync to load-test"]
+        DL["landing: deploy to main"]
+        DA["admin: rsync to load-test"]
     end
 
-    Push --> T --> DM --> DMed
-    Push --> DL
-    Push --> DA
+    PushMain --> T --> DD --> Dev["Dev server\nrebuild that app,\nhealth check"]
+    PushTag --> T
+    PushTag --> RC
+    RC --> DM --> DMed
+    RC --> DL
+    RC --> DA
 
     DM --> Main["Main\nrelease container runs migrations,\nnew API must turn healthy\nor it rolls back to :previous"]
     DMed --> Media["Media\nrebuild workers, wait for ping,\nelse previous image"]
@@ -465,9 +474,11 @@ flowchart TB
     Push2["git push (devportal)"] --> Vercel["Vercel builds and deploys"]
 ```
 
+- **Release:** `git tag v2026.12.23 origin/main && git push origin v2026.12.23`, in each repo you want released. A second release on the same day: `v2026.12.23.2`. A tag on a commit that isn't on `main` fails `release-check`.
 - **Order matters for the backend:** main deploys first, so migrations run before the media workers start on the new code.
-- The media and load-test servers have **no GitHub access** (the org disables deploy keys): CI copies each commit there with rsync, and a `REVISION` file names the commit.
-- `deploy-media` runs only when the repo variable `MEDIA_SERVER_ENABLED=true`.
+- The media, load-test and dev servers have **no GitHub access** (the org disables deploy keys): CI copies each commit there with rsync, and a `REVISION` file names the commit.
+- `deploy-media` runs only on a tag and when the repo variable `MEDIA_SERVER_ENABLED=true`.
+- Devportal has no dev copy: it is one Vercel site with a Production / Dev switch (see [section 12](#12-dev-server)).
 
 ---
 
@@ -500,4 +511,70 @@ Step-by-step fixes for each case are in the [Runbook](/tech-docs/Runbook).
 | Main      | SSH (key only)                                          | nginx-proxy `:80` (tunnel), Postgres `:5432`                                          | Postgres `:5432`, Redis `:6379`, API `:8000`, exporters `:9100 :8080 :9187 :9121`, nginx-proxy `:80` (load tests) |
 | Media     | SSH (key only)                                          | none                                                                                  | exporters `:9100 :8080`                                                                                           |
 | Load-test | SSH (key only)                                          | admin `:3000`, Grafana `:3030`, Uptime Kuma `:3002`, Prometheus `:9090`, Loki `:3100` | Loki `:3100`                                                                                                      |
-| All three | UDP `51820` from the other two servers only (WireGuard) |                                                                                       |                                                                                                                   |
+| Dev       | SSH (key only, rate-limited; the CI runner exempt)      | nginx-proxy-dev `:80` (tunnel)                                                        | none                                                                                                              |
+| Main, media, load-test | UDP `51820` from the other two servers only (WireGuard) |                                                                                       |                                                                                                                   |
+
+---
+
+## 12. Dev server
+
+A separate copy of the whole app, so changes can be tried before they reach production. It shares **nothing** with production that could change production data: its own database, Redis, storage buckets and secrets.
+
+```mermaid
+flowchart LR
+    Team["Travingat team"]
+    DP["devportal\nswitch set to Dev"]
+
+    subgraph CF["Cloudflare"]
+        Edge["Edge"]
+        R2D[("R2 bucket travingat-dev\n+ travingat-dev-db-backups")]
+        CDN[("cdn.travingat.com\nlanding assets, read only")]
+    end
+
+    subgraph Dev["Dev server · stack travingat-dev"]
+        NP["nginx-proxy-dev\n127.0.0.1:80"]
+        BE["backend-dev\ngunicorn, 2 workers"]
+        LA["landing-dev"]
+        AD["admin-dev"]
+        WM["worker-media-dev\nimages, thumbnails, videos"]
+        WG["worker-general-dev\nmaintenance, email"]
+        BT["beat-dev"]
+        DB[("Postgres 18\ntravingat_dev")]
+        RD[("Redis")]
+    end
+
+    Gmail["Gmail SMTP\n(the production account)"]
+    Sentry["Sentry\n(production project,\nenvironment=dev)"]
+
+    Team --> Edge
+    Edge -->|"tunnel: dev., dev-api., dev-admin."| NP
+    NP --> LA
+    NP --> BE
+    NP --> AD
+    DP -->|"dev-api, service token"| Edge
+    BE --> DB
+    BE --> RD
+    WM --> R2D
+    BE --> R2D
+    LA --> CDN
+    WG --> Gmail
+    BE --> Sentry
+```
+
+| What                 | Dev                                                                                                                                       |
+| :------------------- | :---------------------------------------------------------------------------------------------------------------------------------------- |
+| Sites                | `dev.travingat.com` (landing), `dev-api.travingat.com` (API), `dev-admin.travingat.com` (admin)                                           |
+| Where on the server  | `/root/travingat/dev-stack`: `compose.yml`, `deploy-dev.sh`, `gen-env.sh`, `harden.sh` (copies of `backend/deploy/dev/`), code in `src/`  |
+| Secrets              | Only on the server: `.env` and `env/*.env`. Never copied by CI                                                                            |
+| Database             | Its own Postgres. Admin accounts are the same people as production; other data is test data                                               |
+| Photos and files     | R2 bucket `travingat-dev`, through a key that can only reach the two dev buckets. Backups go to `travingat-dev-db-backups`                |
+| Landing images, fonts | Read from production's `cdn.travingat.com/landingpage-assets` (read only)                                                                |
+| Email                | Real email through the production Gmail account, capped at 100 a day                                                                      |
+| Errors               | The production Sentry project with `environment=dev`. Filter alerts on `environment:production`                                           |
+| Safety nets          | Inside the containers `app.`, `api.` and `admin.travingat.com` resolve to the dev server itself, so no code path can call production      |
+| Hardening            | Keys-only SSH, ufw (SSH only), fail2ban, automatic security updates (cloudflared included), 4 GB swap. Clock in IST                       |
+
+**Deploys.** A push to `main` in backend, landing or admin deploys that app here (see [section 9](#9-deploys)). By hand, from a Mac with the repos side by side: `backend/deploy/dev/push-code.sh`, then on the server `cd /root/travingat/dev-stack && ./deploy-dev.sh backend` (or `landing`, `admin`; no argument rebuilds everything).
+
+**Devportal's Production / Dev switch.** The Media Engine and Media Portal pages have a switch at the top. Set to **Dev**, devportal sends only the media calls (`/api/media`, `/api/internal/devportal/media`, `/api/profiles/orphans`, `/api/upload/presign`) to `dev-api.travingat.com`, signed with the dev service token (`DEV_DEVPORTAL_API_TOKEN` in Vercel). Your production sign-in is checked first and is never sent to dev. Sign-in, Service Payments and everything else always use production. Details: [Media Engine](/tech-docs/Media-Engine).
+

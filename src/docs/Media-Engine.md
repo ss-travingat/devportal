@@ -3,7 +3,7 @@ title: Media Engine — Processing Pipeline
 description: How every photo uploaded to Travingat becomes a small, web-ready AVIF with a thumbnail and blurhash — ingestion paths, data model, encoding settings, where it runs, queues, scheduled scans, job status and recovery.
 category: Architecture
 author: Travingat Engineering
-updatedAt: 2026-12-19
+updatedAt: 2026-12-23
 ---
 
 # Media Engine — Processing Pipeline
@@ -63,6 +63,30 @@ flowchart LR
 - **Which server processes photos** is set by `MEDIA_SERVER` in main's `.env.prod`: `remote` (live) means only the media server does. If it is lost, set `shared` and redeploy, and main's own workers take over at about 50 photos a minute.
 - **Job logs say where a job ran:** workers on the media server are named `@media`, main's are `@main`.
 - The servers, network and firewalls are described in [Servers & Network](/tech-docs/Servers-and-Network).
+
+### Testing on the dev server
+
+The dev server (see [Servers & Network](/tech-docs/Servers-and-Network#12-dev-server)) runs the same pipeline on a small scale: one worker, `worker-media-dev`, takes the `images`, `images-bulk`, `thumbnails` and `videos` queues (2 slots, 1.5 CPU, 2 GB). Files go to the R2 bucket `travingat-dev`, never to `travingat`.
+
+**Production / Dev switch in devportal.** The Media Engine, Media Portal and asset detail pages have a switch at the top. Set to **Dev**, a yellow banner shows and these pages read and change the dev server's media instead of production's: the dashboard, queue, recycle bin, scans, benchmarks, test upload, orphaned profile photos and the Media Portal sandbox.
+
+```mermaid
+flowchart LR
+    Page["Media Engine page\nswitch = Dev"]
+    Route["devportal API route\n(Vercel)"]
+    Prod["api.travingat.com"]
+    Dev["dev-api.travingat.com"]
+
+    Page -->|"cookie devportal_media_env=dev"| Route
+    Route -->|"1. is your production\nsign-in valid?"| Prod
+    Route -->|"2. media call,\ndev service token,\nno production cookie"| Dev
+```
+
+- The choice is kept in the cookie `devportal_media_env` (`prod` or `dev`), so it survives reloads and applies to every tab.
+- Only these backend paths can go to dev: `/api/media`, `/api/internal/devportal/media`, `/api/profiles/orphans`, `/api/upload/presign` (`DEV_SWITCHABLE_PATHS` in `devportal/src/lib/media-env.ts`). Anything else, including sign-in and Service Payments, always goes to production.
+- Calls to dev carry `DEV_DEVPORTAL_API_TOKEN` (a Vercel setting, equal to the dev server's `DEVPORTAL_API_TOKEN`) and never your production session. Without that setting, the Dev side returns 503.
+
+**Test upload.** The Media Engine's test upload sends the file straight from the browser to R2 (a presigned URL from `/api/upload/presign`), then asks `/api/media/remote` to process it, so files of any size work: Vercel limits a request passing through it to 4.5 MB. On the Dev side the file lands in `travingat-dev`.
 
 ---
 
