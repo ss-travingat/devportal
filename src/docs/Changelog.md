@@ -20,7 +20,17 @@ This page lists what reached **production** (app.travingat.com, admin.travingat.
 
 ## Unreleased
 
-On `main` and the dev server, not yet in production. Nothing yet.
+On `main` and the dev server, not yet in production.
+
+### Behind the scenes
+
+- **The backend security check is green again.** `pip-audit` flagged Pillow 13.0.0 for GHSA-rr9w-vmjp-9cg9 (CVE-2026-137940): an `ImageMath` formula that divides or takes a remainder can crash the process. Every Pillow version is affected and no fix has been released yet. Neither the backend nor any of its installed packages uses `ImageMath`, so the check now skips this one advisory. When Pillow ships a fix, upgrade and remove the skip in `.github/workflows/deploy.yml`.
+
+### Commits
+
+| Repo | Commit | Change |
+| :--- | :--- | :--- |
+| Backend | `df6e96b` | Skip Pillow GHSA-rr9w-vmjp-9cg9 in `pip-audit` until a fix ships |
 
 ---
 
