@@ -9,6 +9,10 @@ type WaitlistBarProps = {
   onSuccess?: () => void;
 };
 
+// Full address on purpose: on travingat.com a relative /api/waitlist goes to
+// Framer, not to our API.
+const DEFAULT_API_URL = "https://app.travingat.com/api/waitlist";
+
 // Cloudflare Turnstile site key (public), the same as the app's
 // NEXT_PUBLIC_TURNSTILE_SITE_KEY. Empty: no check, sign-ups go as before.
 const TURNSTILE_SITE_KEY = "0x4AAAAAAGwWDEeDlFc3kprY";
@@ -128,7 +132,7 @@ function useWaitlistForm(apiUrl: string) {
         const parsed = responseText ? JSON.parse(responseText) : null;
         responseMessage = parsed?.error || parsed?.message || "";
       } catch {
-        responseMessage = responseText.trim();
+        // Not JSON (e.g. an HTML error page): never show it to the visitor.
       }
 
       if (res.status === 409) {
@@ -160,7 +164,7 @@ function useWaitlistForm(apiUrl: string) {
 }
 
 export default function MobileWaitlist({
-  apiUrl = "/api/waitlist",
+  apiUrl = DEFAULT_API_URL,
   inputPlaceholder = "Enter your email",
   submitLabel = "Get early access",
   loadingLabel = "Joining...",
