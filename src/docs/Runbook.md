@@ -42,7 +42,7 @@ Use this page when production is down, when you need to restore the database, or
 | Health checks                      | `https://api.travingat.com/api/health`, `https://app.travingat.com/api/health`; admin from the load-test server: `curl http://127.0.0.1:3000/api/health` (the public URL is behind Cloudflare Access)                                                                                                                                                                              |
 | Redeploy without a code change     | GitHub → repo → **Actions → Deploy … → Run workflow**: pick a release tag (`v…`) to redeploy production; on `main` it redeploys dev
 | devportal                          | Vercel (not on the server)                                                                                                                                                                                                                                                                                                                                                         |
-| Release to production              | Push to `main` deploys only the dev server. Then, per repo: `git tag v2026.12.23 origin/main && git push origin v2026.12.23` (second one that day: `v2026.12.23.2`) |
+| Release to production              | Push to `main` deploys only the dev server. Then, per repo: `git tag v0.1.2 origin/main && git push origin v0.1.2` (next version number: `v0.1.x` for fixes, `v0.x` for features). Then add it to the [Production Changelog](/tech-docs/Changelog) |
 | Dev server                         | `dev.`, `dev-api.`, `dev-admin.travingat.com`; IP in the `DEV_SSH_HOST` secret, same SSH key. Stack in `/root/travingat/dev-stack` (compose project `travingat-dev`, containers end in `-dev`), secrets in `.env` and `env/*.env` there. Health: `https://dev-api.travingat.com/api/health`. See §1.15 |
 
 ---
@@ -191,7 +191,7 @@ Preferred: on your machine, revert the bad commit and push. The normal deploy th
 
 ```bash
 git revert <bad-sha> && git push origin main      # goes to dev first
-git tag v2026.12.23.2 origin/main && git push origin v2026.12.23.2   # then release it
+git tag v0.1.2 origin/main && git push origin v0.1.2   # then release it (next version number)
 ```
 
 Or re-release the last good tag: Actions → Deploy Backend → Run workflow, choose that tag.

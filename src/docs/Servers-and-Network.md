@@ -443,12 +443,12 @@ flowchart LR
 
 ## 9. Deploys
 
-Every push to `main` goes to the **dev server**. Only a **release tag** (`v2026.12.23`, on a commit of `main`) goes to production.
+Every push to `main` goes to the **dev server**. Only a **release tag** (a version such as `v0.1.1`, on a commit of `main`) goes to production.
 
 ```mermaid
 flowchart TB
     PushMain["git push origin main"]
-    PushTag["git push origin v2026.12.23\n(release tag, on main)"]
+    PushTag["git push origin v0.1.1\n(release tag, on main)"]
 
     subgraph GH["GitHub Actions (runners on the load-test server)"]
         T["test: ruff, manage.py check,\nDjango tests, security scan\n(landing, admin: typecheck, build)"]
@@ -474,7 +474,7 @@ flowchart TB
     Push2["git push (devportal)"] --> Vercel["Vercel builds and deploys"]
 ```
 
-- **Release:** `git tag v2026.12.23 origin/main && git push origin v2026.12.23`, in each repo you want released. A second release on the same day: `v2026.12.23.2`. A tag on a commit that isn't on `main` fails `release-check`.
+- **Release:** `git tag v0.1.2 origin/main && git push origin v0.1.2`, in each repo you want released, with the next version number (`v0.1.x` for fixes, `v0.x` for features). Each release is recorded in the [Production Changelog](/tech-docs/Changelog). A tag on a commit that isn't on `main` fails `release-check`.
 - **Order matters for the backend:** main deploys first, so migrations run before the media workers start on the new code.
 - The media, load-test and dev servers have **no GitHub access** (the org disables deploy keys): CI copies each commit there with rsync, and a `REVISION` file names the commit.
 - `deploy-media` runs only on a tag and when the repo variable `MEDIA_SERVER_ENABLED=true`.

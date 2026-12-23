@@ -3,18 +3,18 @@ title: Explorer Cards — Shareable Travel Passport
 description: How a traveler creates, edits and shares an Explorer Card, what the card stores versus what it reads from the user, and how card and profile photos and countries relate.
 category: Product
 author: Travingat Engineering
-updatedAt: 2026-12-14
+updatedAt: 2026-12-23
 ---
 
 # Explorer Cards — Shareable Travel Passport
 
-An Explorer Card is a shareable "travel passport": the traveler's name, home country, photos and visited countries, in one of three styles, **Classic**, **Minimal** or **Adventure**. It's the lightest Travingat product. You verify an email, fill in one form, and the card is ready to share. No Featured Profile is needed.
+An Explorer Card is a shareable "travel passport": the traveler's name, home country, photos and visited countries, in one of three styles, **Classic**, **Minimal** or **Adventure**. It's the lightest Travingat product. You verify an email, fill in one form, pick a username, and the card is ready to share at `travingat.com/c/<username>`. No Featured Profile is needed.
 
 ```mermaid
 flowchart LR
-    Verify["Verify email\n(one-time code)"] --> Form["Name, country, 5+ countries,\nphotos, style"]
+    Verify["Verify email\n(one-time code)"] --> Form["Name, username, country,\n5+ countries, photos"]
     Form --> Card["Card ready\n+ email with edit link"]
-    Card --> Share["Short link\napp.travingat.com/ec/..."]
+    Card --> Share["Card link\ntravingat.com/c/username"]
     Card --> Download["Download image\n(one style or all three)"]
     Card --> Edit["Edit any time"]
 ```
@@ -24,11 +24,10 @@ flowchart LR
 ## 1. Creating and editing
 
 1. The visitor verifies their email with a one-time code. This creates (or signs in to) their user account.
-2. They fill in one form:
-   - name and home country;
-   - **at least five** visited countries;
-   - a profile photo and a cover photo (up to 20 MB each);
-   - a card style.
+2. They fill in one form, in three steps (the same form on phone and desktop, with Back and Next; **Create** or **Update** is on step 3 only):
+   - a profile photo and a cover photo (up to 20 MB each; JPG, PNG, WebP, AVIF, GIF or HEIC. SVG and other formats are refused when picked, with a message saying which to use);
+   - name, **username** and home country;
+   - **at least five** visited countries (inline on desktop step 3, a sheet on phones).
 
    Each style can have its own cover crop, so all three styles look intentional.
 3. On submit:
@@ -36,6 +35,15 @@ flowchart LR
    - an email ("Your Explorer Card is Ready") is sent the first time the card is created, at most once every 30 minutes, by the email worker (3 retries; skipped once the day's email budget is at 90%). Its edit button is a one-time sign-in link for the owner (`/auth/link?token=…`, 7 days), never a bare page: on a shared browser it signs anyone else out and opens the owner's card. Once used or expired it asks the owner's email for a code, prefilled (`/join/explorercard?email=…`). Its **Apply to get featured** button is the owner's sign-in link too, to the Get Featured page.
 
 The **Create your explorer card** buttons in the welcome and "profile submitted" emails are the same kind of link (purpose `explorer_card_start`): they sign the recipient in (and anyone else out), then show `travingat.com/explorer-card`, whose button continues as the recipient.
+
+### Username
+
+The username is the card's public link, `travingat.com/c/<username>`: lowercase, no `@`, at most 30 characters. It shares **one pool with profile usernames**, so `/c/<name>` and `travingat.com/<name>` are always the same person. Someone else's profile username can't be taken for a card, and the owner can use their own.
+
+- The field checks availability as you type (`GET /api/explorercard/check-username`). A name taken by someone else in the meantime is refused at save (409, `reason: taken`) and the form goes back to step 2.
+- **Cooldown:** a username can change once every **14 days**. The field says so gently ("Pick one you love. You can change it once every 14 days."). During the cooldown it is locked (white text and a lock icon, like the email) and says when it can change ("You can change it again on Jan 6."). A change inside the cooldown is refused (409, `reason: cooldown`, `changeable_at`). Admins aren't limited. The same 14 days apply to a **live profile's** username (Get Featured), counted separately.
+- The back of the 3D card shows `@username` (the name, for a card that has none).
+- Cards made before 2026-12-23 had no username. On release, the 31 whose owner had a profile username were given it (see the [Production Changelog](/tech-docs/Changelog)). The rest get one when their owner saves the card. A card without a username has no public link, and the profile's About tab shows no "My explorer card".
 
 Each person has **one card**. Coming back to create one opens the existing card for editing (`/edit/explorercard`).
 
@@ -84,7 +92,7 @@ There is one list of visited countries per person. Submitting the card form:
 
 ## 3. Sharing and download
 
-- **Short link:** `app.travingat.com/ec/<id>-<a|b|c>`, where `a` = Classic, `b` = Minimal and `c` = Adventure. It opens a public, read-only view; no login is needed to look. A card that doesn't exist shows the 404 page; when the backend is busy or failing (429, 5xx, unreachable) the link shows the error screen with Try again instead, so a visitor is never told a real card is missing.
+- **Card link:** `travingat.com/c/<username>`. It opens a public, read-only view in the style the owner chose in the share popover (saved with `PATCH card_style`); no login is needed to look. Everywhere a link is shown (share popover, the profile's About tab, admin) it reads `travingat.com/c/<username>`. What is opened or copied keeps its host, so on the dev server it stays on dev. The old `/ec/<id>-<a|b|c>` links were removed on 2026-12-23 with no redirect. A card that doesn't exist shows the 404 page; when the backend is busy or failing (429, 5xx, unreachable) the link shows the error screen with Try again instead, so a visitor is never told a real card is missing.
 - **Download:** a high-resolution image rendered in the browser, identical on every device. "Download all" bundles the three styles into one ZIP file.
 - **Share:** the native share sheet on mobile, copy-link on desktop.
 
@@ -103,9 +111,11 @@ There is one list of visited countries per person. Submitting the card form:
 
 | Endpoint | Purpose |
 | :--- | :--- |
-| `POST /api/explorercard` | Create or update the signed-in user's card (multipart; `visitedCountries` is a JSON list of up to 300 names or codes). Photos are sent as `existingProfileImage` / `existingCoverImage` URLs (the browser uploads to storage first); they must be `http(s)` links of at most 1,024 characters, so a temporary `blob:` address is refused. `cardStyle`, when sent, must be Classic, Minimal or Adventure. A rejected request saves nothing |
+| `POST /api/explorercard` | Create or update the signed-in user's card (multipart; `username` is required for a card that has none, refused with 409 when taken or in its cooldown, and the response includes `username_changeable_at`; `visitedCountries` is a JSON list of up to 300 names or codes). Photos are sent as `existingProfileImage` / `existingCoverImage` URLs (the browser uploads to storage first); they must be `http(s)` links of at most 1,024 characters, so a temporary `blob:` address is refused. `cardStyle`, when sent, must be Classic, Minimal or Adventure. A rejected request saves nothing |
 | `GET /api/explorercard/<id>` | Read a card by card id, profile id, user id, id prefix or handle. Public (it backs the share page), so the response has **no email**: only the owner and admins get it. A deleted account's card is not served |
-| `PATCH /api/explorercard/<id>` | Update the Founding Explorer badge (`show_badge`, a real boolean). **Admin only**: the card editor never offers the badge, so the owner can't grant it to themselves |
-| `GET /api/explorercard/prefill` | Prefill data from the user's Featured Profile |
+| `PATCH /api/explorercard/<id>` | `card_style` (Classic, Minimal or Adventure; the style the public link shows), by the owner or an admin. `show_badge` (the Founding Explorer badge, a real boolean) is **admin only**: the card editor never offers it, so the owner can't grant it to themselves |
+| `GET /api/explorercard/username/<username>` | The card behind `travingat.com/c/<username>`. Public, same response as `GET /api/explorercard/<id>` |
+| `GET /api/explorercard/check-username?username=` | Whether the signed-in person may use this username for their card: `{available}` or `{available: false, reason}` |
+| `GET /api/explorercard/prefill` | Prefill data from the user's Featured Profile, plus `username_changeable_at` while the cooldown runs |
 
 The card returns `visited_countries` as display names, `card_style` capitalised (`Classic`), and `cover_crop_data` keyed by style (`{"Classic": ..., "Minimal": ..., "Adventure": ...}`).
