@@ -12,6 +12,7 @@ This page lists what reached **production** (app.travingat.com, admin.travingat.
 
 | Version | Released | Backend | Landing | Admin | Summary |
 | :--- | :--- | :--- | :--- | :--- | :--- |
+| v0.1.2 | 2026-12-23 19:19 | `67e591c` | `82ac246` | `633c381` | CI test timeout fix; release-tag docs. Nothing changes for people using Travingat |
 | v0.1.1 | 2026-12-23 18:43 | (not changed) | `f96289d` | `2eb3248` | SVG photos refused with a clear message, not "Connection Hiccup" |
 | v0.1 | 2026-12-23 14:34 | `3088429` | `0203e3b` | `44fd4b7` | Public card links `/c/<username>`, username cooldown, three-step card form |
 
@@ -19,7 +20,13 @@ This page lists what reached **production** (app.travingat.com, admin.travingat.
 
 ## Unreleased
 
-On `main` and the dev server, not yet in production. These go into the next version's section when it's tagged.
+On `main` and the dev server, not yet in production. Nothing yet.
+
+---
+
+## v0.1.2
+
+**Released:** 2026-12-23. Backend 19:13 IST, landing and admin 19:19 IST. No migrations, and nothing changes for people using Travingat.
 
 ### Behind the scenes
 
