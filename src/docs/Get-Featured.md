@@ -102,7 +102,7 @@ flowchart TD
 
 | Step | What the creator adds |
 | :--- | :--- |
-| **Profile** | Name, handle (Instagram-style: letters, numbers, `.` and `_`), avatar and cover with cropping |
+| **Profile** | Name, handle (Instagram-style: letters, numbers, `.` and `_`), avatar and cover with cropping. Someone with an Explorer Card gets the card's username here, locked until the profile is live: it changes only on the card, and the draft follows on its next save |
 | **About** | Bio, current location, languages, interests, social links, about photos |
 | **Countries** | The countries they've visited |
 | **Photos** | A photo folder for each country (up to 30 photos per country) |
