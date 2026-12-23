@@ -10,6 +10,12 @@ Tags: Explorer Card, Sharing
 
 The image is now 1080 × 1920 (9:16), the shape of Instagram, WhatsApp and Facebook Stories, with the card in the middle and a transparent background around it. Before, it was the card with a narrow transparent border, so a Story zoomed in to fill the screen and cropped the edges.
 
+### A locked username is greyed out
+
+Tags: Username, Explorer Card, Get Featured
+
+A username that can't be changed yet was still white, like one you can edit. It is now grey, with the lock icon, on the Explorer Card and in Get Featured.
+
 ## Fixed
 
 ### Get Featured uses your Explorer Card username
@@ -36,6 +42,7 @@ The step still opened on "Alphabetical", next to "Regions". It now shows **Regio
 | :--- | :--- | :--- |
 | Backend | `7162c81` | Save the country flag code for people with a card and no profile |
 | Backend | `7f4a2da` | Get Featured uses the card's username until the profile is live |
+| Landing | `54154b3` | Grey out a locked username |
 | Landing | `12827dc` | Show that username filled in and locked |
 | Landing | `718657f` | One shared Region \| A–Z switch; the Get Featured step opens on Region |
 | Landing | `1a8ef05` | Place the downloaded card on a transparent 9:16 Story canvas |
