@@ -8,12 +8,33 @@ updatedAt: 2026-12-23
 
 # Production Changelog
 
-This page lists what reached **production** (app.travingat.com, admin.travingat.com, api.travingat.com), newest first. A push to `main` only reaches the dev server; a version appears here once it's tagged and released. Times are IST.
+This page lists what reached **production** (app.travingat.com, admin.travingat.com, api.travingat.com), newest first. A push to `main` only reaches the dev server; until it's tagged and released it's listed under **Unreleased**. Times are IST.
 
 | Version | Released | Backend | Landing | Admin | Summary |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | v0.1.1 | 2026-12-23 18:43 | (not changed) | `f96289d` | `2eb3248` | SVG photos refused with a clear message, not "Connection Hiccup" |
 | v0.1 | 2026-12-23 14:34 | `3088429` | `0203e3b` | `44fd4b7` | Public card links `/c/<username>`, username cooldown, three-step card form |
+
+---
+
+## Unreleased
+
+On `main` and the dev server, not yet in production. These go into the next version's section when it's tagged.
+
+### Behind the scenes
+
+- **The every-country picker test no longer times out in CI.** It renders the country picker once for every country, which takes about 4 s on its own but went past its 60 s limit (68 s) while all three repos ran CI at once on the shared runners. That failed admin's dev deploy on 2026-12-23. Its limit is now 180 s in admin and landing.
+- **Release tags are version numbers** in the deploy workflow comments, `DEPLOYMENT_GUIDE.md` and the repos' `CLAUDE.md` files, as in these docs.
+
+### Commits
+
+| Repo | Commit | Change |
+| :--- | :--- | :--- |
+| Admin | `633c381` | 180 s limit for the every-country picker test |
+| Landing | `82ac246` | 180 s limit for the every-country picker test |
+| Backend | `67e591c` | Docs: release tags are version numbers |
+| Landing | `aae21c3` | Docs: release tags are version numbers |
+| Admin | `44ca83b` | Docs: release tags are version numbers |
 
 ---
 
@@ -110,6 +131,6 @@ This page lists what reached **production** (app.travingat.com, admin.travingat.
 ## Adding a release
 
 1. Release as described in the [Runbook](/tech-docs/Runbook): tag each repo that changed with the next version (`v0.1.2` for fixes, `v0.2` for new features), backend first when landing or admin need its new API.
-2. Add a row at the top of the table above, and a section under it with **New**, **Changed**, **Fixed** and **Data changes on production**, keeping whichever apply.
+2. Move the **Unreleased** entries into a new section for the version (and start Unreleased again empty). Add a row at the top of the table above, and a section with **New**, **Changed**, **Fixed** and **Data changes on production**, keeping whichever apply.
 3. List the commits per repo: `git log --oneline <previous tag>..<new tag>`.
 4. Write each entry for someone using Travingat ("the field is locked and shows the date"), not as a commit message. Keep the technical detail in the commits table.
