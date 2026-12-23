@@ -392,7 +392,7 @@ flowchart TB
 
 - **Admin** (`travingat-admin`) calls the API at `http://10.8.0.1:8000`, so `10.8.0.1` must stay in the backend's `ALLOWED_HOSTS`. It is not load-tested.
 - **Monitoring** lives here so that Uptime Kuma can still alert when main is down. It isn't deployed by CI: copy `backend/monitoring/` to `/root/travingat/monitoring` and run `docker compose -f docker-compose.tools.yml up -d`.
-- **CI runners:** three repo-level runners (label `travingat-ci`, systemd services) run every production deploy. Delete the repo variable `CI_RUNNER` to fall back to GitHub's runners if this server is down.
+- **CI runners:** six repo-level runners, two per repo (`loadtest-<repo>` and `loadtest-<repo>-2` in `/home/runner/runner-<repo>[-2]`, label `travingat-ci`, systemd services), run every dev and production deploy. Two per repo let a run's jobs go side by side (tests beside typecheck/lint or the security check); the workflows' `concurrency` still keeps one run per repo at a time. Delete the repo variable `CI_RUNNER` to fall back to GitHub's runners if this server is down.
 - **Load tests** share its 4 cores with CI, admin and monitoring; the node exporter here (`node-tools`) shows whether a test is starving them.
 
 ---
