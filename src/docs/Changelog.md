@@ -22,7 +22,18 @@ This page lists what reached **production** (app.travingat.com, admin.travingat.
 
 ## Unreleased
 
-On `main` and the dev server, not yet in production. Nothing yet.
+On `main` and the dev server, not yet in production.
+
+### Changed
+
+- **Downloaded Explorer Cards fit a Story.** The image is now 1080 × 1920 (9:16), the shape of Instagram, WhatsApp and Facebook Stories, with the card in the middle and a transparent background around it. Before, it was the card with a narrow transparent border, so a Story zoomed in to fill the screen and cropped the edges.
+
+### Commits
+
+| Repo | Commit | Change |
+| :--- | :--- | :--- |
+| Landing | `1a8ef05` | Place the downloaded card on a transparent 9:16 Story canvas |
+| Landing | `6e9ddf4` | Rename `padCanvas.ts` to `storyCanvas.ts`, ready for the change above |
 
 ---
 
