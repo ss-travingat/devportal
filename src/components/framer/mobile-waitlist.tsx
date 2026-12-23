@@ -189,9 +189,16 @@ export default function MobileWaitlist({
     document.head.appendChild(link);
   }, []);
 
+  // Ready to type on load, but only when the bar is already on screen: a page can
+  // have several (hero and footer), and focusing the footer one scrolled down to it.
   React.useEffect(() => {
     const timer = setTimeout(() => {
-      inputRef.current?.focus();
+      const input = inputRef.current;
+      if (!input || document.activeElement !== document.body) return;
+      const rect = input.getBoundingClientRect();
+      if (rect.width > 0 && rect.top >= 0 && rect.bottom <= window.innerHeight) {
+        input.focus({ preventScroll: true });
+      }
     }, 100);
     return () => clearTimeout(timer);
   }, []);
@@ -275,7 +282,6 @@ export default function MobileWaitlist({
       <form onSubmit={submit} style={formStyle}>
         <input
           ref={inputRef}
-          autoFocus
           type="email"
           placeholder={inputPlaceholder}
           value={email}
