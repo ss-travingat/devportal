@@ -16,12 +16,6 @@ export type FramerComponentMeta = {
 
 export const FRAMER_COMPONENTS: FramerComponentMeta[] = [
   {
-    slug: 'waitlist',
-    title: 'Waitlist',
-    description: 'Pill-shaped email waitlist bar with inline status message.',
-    file: 'Waitlist.tsx',
-  },
-  {
     slug: 'desktop-waitlist',
     title: 'Desktop Waitlist',
     description: 'Desktop layout variant of the waitlist email capture bar.',

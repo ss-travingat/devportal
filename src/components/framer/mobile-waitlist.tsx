@@ -219,7 +219,9 @@ export default function MobileWaitlist({
   const inputStyle: React.CSSProperties = {
     width: "100%",
     height: 48,
-    padding: "12px 24px 12px calc(50% - 58px)",
+    // Even padding and centred text: the placeholder and what is typed both sit in the middle. (A left padding of
+    // calc(50% - 58px) used to centre only the placeholder, so a typed address started mid-field and ran off the right.)
+    padding: "12px 24px",
     background: "#000000",
     border: "1px solid #3d3d3d",
     borderRadius: 9999,
@@ -232,7 +234,7 @@ export default function MobileWaitlist({
     letterSpacing: "-0.006em",
     color: "#ffffff",
     fontFamily: '"Inter Display", "Inter", sans-serif',
-    textAlign: "left",
+    textAlign: "center",
     caretColor: "#ffffff",
   };
 
@@ -274,7 +276,7 @@ export default function MobileWaitlist({
           letter-spacing: -0.006em;
           font-weight: 500;
           font-family: "Inter Display", "Inter", sans-serif;
-          text-align: left;
+          text-align: center;
         }
       `}</style>
 
