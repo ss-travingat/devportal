@@ -443,7 +443,7 @@ flowchart LR
 
 ## 9. Deploys
 
-Every push to `main` goes to the **dev server**. Only a **release tag** (a version such as `v0.1.1`, on a commit of `main`) goes to production.
+Every push to `main` goes to the **dev server**, once every test has passed. Only a **release tag** (a version such as `v0.1.1`, on a commit of `main`) goes to production.
 
 ```mermaid
 flowchart TB
@@ -452,6 +452,7 @@ flowchart TB
 
     subgraph GH["GitHub Actions (runners on the load-test server)"]
         T["test: ruff, manage.py check,\nDjango tests, security scan\n(landing, admin: typecheck, build)"]
+        E2E["e2e: browser tests of landing and admin,\nrun on the dev server in a throwaway stack.\nOne failure stops the deploy"]
         DD["deploy-dev\nrsync the commit to dev,\ndeploy-dev.sh for that app"]
         RC["release-check:\ntag is on main"]
         DM["deploy (backend)\nSSH to main, reset to the tag,\ndeploy_production.sh"]
@@ -460,9 +461,12 @@ flowchart TB
         DA["admin: rsync to load-test"]
     end
 
-    PushMain --> T --> DD --> Dev["Dev server\nrebuild that app,\nhealth check"]
+    PushMain --> T --> E2E --> DD --> Dev["Dev server\nrebuild that app,\nhealth check"]
     PushTag --> T
     PushTag --> RC
+    E2E --> DM
+    E2E --> DL
+    E2E --> DA
     RC --> DM --> DMed
     RC --> DL
     RC --> DA
@@ -475,6 +479,9 @@ flowchart TB
 ```
 
 - **Release:** `git tag v0.1.2 origin/main && git push origin v0.1.2`, in each repo you want released, with the next version number (`v0.1.x` for fixes, `v0.x` for features). Each release is recorded in the [Production Changelog](/changelog). A tag on a commit that isn't on `main` fails `release-check`.
+- **End-to-end tests guard every deploy**, dev and production. The `e2e` job copies the commit to the dev server and runs `deploy/e2e/gate.sh` (backend repo) there: a throwaway database, Redis, mail catcher and API (containers `travingat-test-*`), and the real browsers. It never touches the live dev site or its data. A backend change runs both apps' suites, a frontend change its own; the full apply → approve → build → publish journey runs every time.
+- **A change across repos:** the commit is tested with what dev runs of the other two repos. Push the backend first and let it deploy, then landing or admin.
+- **One at a time:** a test run and a dev deploy share one lock, so pushes to several repos queue up.
 - **Order matters for the backend:** main deploys first, so migrations run before the media workers start on the new code.
 - The media, load-test and dev servers have **no GitHub access** (the org disables deploy keys): CI copies each commit there with rsync, and a `REVISION` file names the commit.
 - `deploy-media` runs only on a tag and when the repo variable `MEDIA_SERVER_ENABLED=true`.
