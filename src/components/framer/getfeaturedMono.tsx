@@ -703,13 +703,17 @@ const postJsonResult = async (path: string, body: any) => {
     } catch {
         return { data: { error: "Network error" }, failure: { kind: "network", message: "Network error" } }
     }
-    let data = {}
+    let data = null
     try {
         data = await res.json()
     } catch {
-        data = {}
+        // Not JSON: something other than our API answered (see below).
     }
-    const kind = res.status >= 500 ? "server" : res.status === 429 ? "rate_limit" : res.status >= 400 ? "client" : null
+    // Our API always answers in JSON: a 200 with anything else (a password or
+    // challenge page) means the request never got there.
+    const notOurApi = res.ok && (!data || typeof data !== "object")
+    data = data || {}
+    const kind = res.status >= 500 || notOurApi ? "server" : res.status === 429 ? "rate_limit" : res.status >= 400 ? "client" : null
     const fieldMessages = Object.values(data || {}).flat().filter((v) => typeof v === "string")
     const message =
         data?.error || data?.detail || data?.message || (fieldMessages.length ? fieldMessages.join("\n") : "") ||

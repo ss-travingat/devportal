@@ -96,6 +96,8 @@ const getTurnstileToken = async (action: string, slot?: HTMLElement | null): Pro
   });
 };
 
+const COULD_NOT_REACH = "We couldn't reach the waitlist. Please check your connection and try again.";
+
 function useWaitlistForm(apiUrl: string) {
   const [email, setEmail] = React.useState("");
   const [status, setStatus] = React.useState<"idle" | "loading" | "success" | "error" | "duplicate">("idle");
@@ -127,12 +129,12 @@ function useWaitlistForm(apiUrl: string) {
       });
 
       const responseText = await res.text();
-      let responseMessage = "";
+      let reply: { error?: string; message?: string; email?: string[] } | null = null;
       try {
-        const parsed = responseText ? JSON.parse(responseText) : null;
-        responseMessage = parsed?.error || parsed?.message || parsed?.email?.[0] || "";
+        const parsed = JSON.parse(responseText);
+        if (parsed && typeof parsed === "object") reply = parsed;
       } catch {
-        // Not JSON (e.g. an HTML error page): never show it to the visitor.
+        // Not JSON: something other than our API answered (see below).
       }
 
       if (res.status === 409) {
@@ -141,22 +143,28 @@ function useWaitlistForm(apiUrl: string) {
         return;
       }
 
+      // Our API always answers in JSON. Anything else (a password or challenge
+      // page, a proxy's error page), even with a 200, means nobody signed up.
+      if (!reply) {
+        setStatus("error");
+        setMessage(COULD_NOT_REACH);
+        return;
+      }
+
       if (!res.ok) {
         setStatus("error");
-        setMessage(responseMessage || `Server returned ${res.status}`);
+        setMessage(
+          reply.error || reply.message || reply.email?.[0] || `Something went wrong (${res.status}). Please try again.`,
+        );
         return;
       }
 
       setStatus("success");
       setMessage("Check your email to confirm your spot.");
       setEmail("");
-    } catch (error) {
+    } catch {
       setStatus("error");
-      setMessage(
-        error instanceof Error
-          ? `Request failed: ${error.message}`
-          : "Request failed: unable to reach the waitlist API",
-      );
+      setMessage(COULD_NOT_REACH);
     }
   };
 
