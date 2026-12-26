@@ -22,7 +22,7 @@ export default function MediaModerationPage() {
   const done = steps.filter((s) => s.status === 'done').length;
 
   return (
-    <div className="px-4 sm:px-8 py-8 max-w-[1400px] w-full">
+    <div className="px-4 sm:px-8 py-8 w-full">
       <h1 className="text-[22px] font-bold tracking-tight text-white">Media Moderation</h1>
       <p className="text-[13px] text-white/60 mt-1 mb-6">
         An automatic check on every photo a member uploads: where the work stands, and how it will behave.
@@ -38,7 +38,7 @@ export default function MediaModerationPage() {
         ))}
       </dl>
 
-      <div className="mt-9 grid gap-9 xl:grid-cols-[340px_minmax(0,1fr)] xl:gap-8 items-start">
+      <div className="mt-9 grid gap-9 xl:grid-cols-[minmax(0,1fr)_340px] xl:gap-8 items-start">
         <section>
           <h2 className={H2}>Progress</h2>
           <p className={INTRO}>
@@ -80,7 +80,7 @@ export default function MediaModerationPage() {
           </div>
         </section>
 
-        <div className="min-w-0 space-y-9">
+        <div className="min-w-0 space-y-9 xl:order-first">
           <section>
             <h2 className={H2}>What will happen to a photo</h2>
             <p className={INTRO}>Only clearly explicit photos are blocked automatically.</p>
