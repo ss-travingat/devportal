@@ -14,13 +14,15 @@ const NAV = 'inline-flex items-center gap-1 h-8 px-3 rounded-md border border-zi
 export default function TestPhotoView() {
   const id = useParams<{ id: string }>().id;
   const router = useRouter();
-  const { filter, group } = readFilters(useSearchParams());
+  const { difficult, filter, group } = readFilters(useSearchParams());
   const query = useTestResults();
   const { data } = query;
 
-  const list = filterQuery(filter, group);
+  const list = filterQuery(difficult, filter, group);
   const photo = data?.photos.find((p) => p.id === id);
-  const shown = (data?.photos ?? []).filter((p) => (!group || p.group === group) && matches(p, filter, data!.services));
+  const shown = (data?.photos ?? []).filter(
+    (p) => !!p.difficult === difficult && (!group || p.group === group) && matches(p, filter, data!.services),
+  );
   const place = shown.findIndex((p) => p.id === id);
   const link = (index: number) => (place >= 0 && shown[index] ? `/media-moderation/${shown[index].id}${list}` : null);
   const previous = link(place - 1);

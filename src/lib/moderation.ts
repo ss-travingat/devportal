@@ -92,7 +92,7 @@ export const TEST_TABLES = [
   },
   {
     title: '24 difficult photos',
-    note: 'Higher is better. Caught means sent to review; neither service blocked any of them. These photos are not shown in devportal.',
+    note: 'Higher is better. Caught means sent to review; neither service blocked any of them. Devportal shows 23 of them: one of an injured child is left out.',
     rows: [
       { label: 'Violence caught', amazon: '7 of 8', final: '7 of 8', google: '5 of 8' },
       { label: 'Hate symbols caught', amazon: '3 of 5', final: '3 of 5', google: '1 of 5' },

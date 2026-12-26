@@ -86,10 +86,7 @@ export default function MediaModerationPage() {
         </section>
 
         <section className="min-w-0 xl:order-first">
-          <h2 className={H2}>Test photos</h2>
-          <p className={INTRO}>
-            Ordinary travel photos, so every block or review here is a wrong flag. Click a photo to see its results.
-          </p>
+          <h2 className="text-[17px] font-semibold text-white mb-3">Test photos</h2>
           <Suspense fallback={<p className={`${CARD} px-4 py-5 text-[13px] text-white/60`}>Loading results...</p>}>
             <TestResults />
           </Suspense>

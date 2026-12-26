@@ -23,14 +23,15 @@ export function matches(photo: TestPhoto, filter: Filter, services: ModerationSe
   return found.includes(filter);
 }
 
-/** The filter and folder live in the URL, so a photo's page can go back to the same list. */
+/** The set, filter and folder live in the URL, so a photo's page can go back to the same list. */
 export function readFilters(params: URLSearchParams) {
   const show = params.get('show') as Filter;
-  return { filter: FILTERS.includes(show) ? show : ('all' as Filter), group: params.get('folder') ?? '' };
+  return { difficult: params.get('set') === 'difficult', filter: FILTERS.includes(show) ? show : ('all' as Filter), group: params.get('folder') ?? '' };
 }
 
-export function filterQuery(filter: Filter, group: string) {
+export function filterQuery(difficult: boolean, filter: Filter, group: string) {
   const params = new URLSearchParams();
+  if (difficult) params.set('set', 'difficult');
   if (filter !== 'all') params.set('show', filter);
   if (group) params.set('folder', group);
   return params.size ? `?${params}` : '';

@@ -4,7 +4,13 @@ import { useState } from 'react';
 import { ImageOff } from 'lucide-react';
 import type { TestPhoto } from '@/types/moderation';
 
-export default function TestPhotoImage({ photo, lazy = false }: { photo: TestPhoto; lazy?: boolean }) {
+interface Props {
+  photo: TestPhoto;
+  lazy?: boolean;
+  blurred?: boolean;
+}
+
+export default function TestPhotoImage({ photo, lazy = false, blurred = false }: Props) {
   const [failedUrl, setFailedUrl] = useState('');
   if (failedUrl === photo.url) {
     return (
@@ -23,7 +29,7 @@ export default function TestPhotoImage({ photo, lazy = false }: { photo: TestPho
       loading={lazy ? 'lazy' : undefined}
       referrerPolicy="no-referrer"
       onError={() => setFailedUrl(photo.url)}
-      className="w-full h-full object-contain"
+      className={`w-full h-full object-contain ${blurred ? 'blur-xl' : ''}`}
     />
   );
 }

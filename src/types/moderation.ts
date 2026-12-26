@@ -13,6 +13,7 @@ export interface TestPhoto extends Partial<Record<ModerationService, ServiceResu
   photo: string; // "beach/IMG_1.jpg"
   group: string; // the folder
   url: string; // signed, expires
+  difficult?: boolean; // violence, weapons, hate symbols: blurred in the list
 }
 
 export interface ServiceTotals {
