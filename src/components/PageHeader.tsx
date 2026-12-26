@@ -59,6 +59,7 @@ export default function PageHeader() {
 
   const isMediaEngine = pathname.startsWith('/media-engine');
   const isMediaPortal = pathname.startsWith('/media-portal');
+  const isMediaModeration = pathname.startsWith('/media-moderation');
   const isServicePayments = pathname.startsWith('/service-payments');
   const isTechDocs = pathname.startsWith('/tech-docs');
 
@@ -108,6 +109,13 @@ export default function PageHeader() {
           <>
             <Sep hideOnMobile />
             <span className={CURRENT}>Media Portal</span>
+          </>
+        )}
+
+        {isMediaModeration && (
+          <>
+            <Sep hideOnMobile />
+            <span className={CURRENT}>Media Moderation</span>
           </>
         )}
 

@@ -17,6 +17,7 @@ import {
   ChevronRight,
   Component,
   History,
+  ShieldCheck,
 } from 'lucide-react';
 import BrandLogo from './BrandLogo';
 import { useMobileNav } from './MobileNavContext';
@@ -26,6 +27,7 @@ import { signOut } from '@/lib/sign-out';
 const navItems = [
   { href: '/media-engine', label: 'Media Engine', icon: Cpu },
   { href: '/media-portal', label: 'Media Portal', icon: Film },
+  { href: '/media-moderation', label: 'Media Moderation', icon: ShieldCheck },
   { href: '/service-payments', label: 'Services', icon: CreditCard },
   { href: '/tech-docs', label: 'Tech Docs', icon: BookOpen },
   { href: '/changelog', label: 'Changelog', icon: History },
