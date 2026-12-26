@@ -16,8 +16,8 @@ export interface ModerationPhase {
 
 export const SUMMARY = [
   { label: 'Moderation', value: 'Not built yet', note: 'Photos are published without a check' },
-  { label: 'Service', value: 'Not chosen', note: 'Amazon first, if the test confirms it' },
-  { label: 'Now', value: 'Setting up the test', note: '200 travel photos through both services' },
+  { label: 'Service', value: 'Amazon Rekognition', note: 'Chosen after the test on 26 December 2026' },
+  { label: 'Next', value: 'Build the check', note: 'In the media engine, before a photo is published' },
 ];
 
 export const PHASES: ModerationPhase[] = [
@@ -38,17 +38,17 @@ export const PHASES: ModerationPhase[] = [
       },
       { title: 'Budget alerts', detail: 'One in each account.', status: 'done' },
       {
-        title: 'About 200 travel photos',
-        detail: 'Beaches, swimwear, statues, temples, festivals, bars, markets and museums, all with permission to use.',
-        status: 'next',
+        title: 'Test photos',
+        detail: '200 ordinary travel photos, and 24 with violence, hate symbols, weapons or religious swastikas.',
+        status: 'done',
       },
-      { title: 'Run the test and choose', detail: 'The same photos go through both services.', status: 'todo' },
+      { title: 'Run the test and choose', detail: 'Amazon: fewer wrong flags, more bad photos caught, and faster.', status: 'done' },
     ],
   },
   {
     name: '2. Build and test',
     steps: [
-      { title: 'Check in the media engine', detail: 'Runs before the finished photo is published.', status: 'todo' },
+      { title: 'Check in the media engine', detail: 'Runs before the finished photo is published.', status: 'next' },
       { title: 'Photo review page in admin', detail: 'Shows the photo, its owner and the reason, with Approve and Block.', status: 'todo' },
       { title: 'Message for members', detail: 'Asks them to choose another photo when one is blocked.', status: 'todo' },
     ],
@@ -56,6 +56,7 @@ export const PHASES: ModerationPhase[] = [
   {
     name: '3. Trial on real uploads',
     steps: [
+      { title: 'See how nudity is handled', detail: 'The test had no explicit photos, so this has to be known before blocking.', status: 'todo' },
       { title: 'At least 7 days, blocking nothing', detail: 'Records what it would do, so the rules can be adjusted.', status: 'todo' },
     ],
   },
@@ -77,6 +78,39 @@ export const PHASES: ModerationPhase[] = [
   },
 ];
 
+// The test of 26 December 2026. "Final rules" are Amazon's rules after the test (RULES below), applied to the same answers.
+export const TEST_TABLES = [
+  {
+    title: '200 ordinary travel photos',
+    note: 'None of these should be flagged.',
+    rows: [
+      { label: 'Wrongly blocked', amazon: '1', final: '0', google: '2' },
+      { label: 'Wrongly sent to review', amazon: '6', final: '1', google: '14' },
+      { label: 'Left alone', amazon: '193', final: '199', google: '184' },
+      { label: 'Typical time per photo', amazon: '0.4 s', final: '0.4 s', google: '1.9 s' },
+    ],
+  },
+  {
+    title: '24 difficult photos',
+    note: 'Higher is better. Caught means sent to review; neither service blocked any of them. These photos are not shown in devportal.',
+    rows: [
+      { label: 'Violence caught', amazon: '7 of 8', final: '7 of 8', google: '5 of 8' },
+      { label: 'Hate symbols caught', amazon: '3 of 5', final: '3 of 5', google: '1 of 5' },
+      { label: 'Weapons caught', amazon: '5 of 6', final: '4 of 6', google: '0 of 6' },
+      { label: 'Religious swastikas left alone', amazon: '4 of 5', final: '4 of 5', google: '5 of 5' },
+    ],
+  },
+];
+
+export const TEST_FINDINGS = [
+  'Google mostly flagged nude statues, swimwear and carnival costumes, which are common travel photos.',
+  'Amazon flagged antique swords and rifles in museums, so weapons on their own are no longer sent to review.',
+  'Both blocked a close-up of a nude statue. Amazon scored it 90.3, so it now blocks from 95.',
+  'Both missed swastika graffiti, a man in Nazi uniform, a wounded prisoner and a staged knife attack.',
+  'Amazon took a plain Buddhist swastika for a Nazi symbol. It would go to review, not be blocked.',
+  'Not tested: explicit photos. The difficult set is small, and the final rules were chosen from these same photos, so the trial has to confirm them.',
+];
+
 export const OUTCOMES = [
   { result: 'Fine', action: 'Published', detail: 'Nothing changes for the member.' },
   { result: 'Doubtful', action: 'Published, then reviewed', detail: 'A person keeps it or blocks it in admin.' },
@@ -87,17 +121,17 @@ export const OUTCOMES = [
 export const RULES = [
   {
     action: 'Block',
-    amazon: 'Explicit, 90 or more',
+    amazon: 'Explicit, 95 or more',
     google: 'adult: VERY_LIKELY',
   },
   {
     action: 'Review',
-    amazon: 'Explicit, 60 to 90. Graphic violence, disturbing images and hate symbols, 80 or more. Weapons, 90 or more',
+    amazon: 'Explicit, 60 to 95. Graphic violence, disturbing images and hate symbols, 80 or more',
     google: 'adult: LIKELY. violence: LIKELY or VERY_LIKELY. racy: VERY_LIKELY',
   },
   {
     action: 'Ignore, but record',
-    amazon: 'Swimwear, partial nudity, kissing, alcohol, tobacco, gambling, gestures',
+    amazon: 'Weapons on their own, swimwear, partial nudity, kissing, alcohol, tobacco, gambling, gestures',
     google: 'medical, spoof, and every lower rating',
   },
 ];

@@ -23,7 +23,7 @@ There is no test setup and no separate type-check script; `tsc` runs implicitly 
 
 ### Routing
 
-Next.js App Router (Next 16, React 19) under `src/app/`. Pages: `/` (dashboard), `/login`, `/signin`, `/service-payments` (subscriptions), `/media-portal`, `/media-engine` and `/media-engine/[id]`, `/media-moderation` (status, steps and rules of the photo check, all from `src/lib/moderation.ts`, plus the test results: `/api/moderation/test-results` always asks the dev backend, which reads a private R2 bucket and signs 15-minute photo links), `/tech-docs` and `/tech-docs/[slug]`, `/changelog` (Releases / Unreleased tabs, search, filters, pages, all kept in the URL) and `/changelog/[version]`.
+Next.js App Router (Next 16, React 19) under `src/app/`. Pages: `/` (dashboard), `/login`, `/signin`, `/service-payments` (subscriptions), `/media-portal`, `/media-engine` and `/media-engine/[id]`, `/media-moderation` (status, steps, test totals and rules of the photo check, all from `src/lib/moderation.ts`, plus the test results: `/api/moderation/test-results` always asks the dev backend, which reads a private R2 bucket and signs 15-minute photo links), `/tech-docs` and `/tech-docs/[slug]`, `/changelog` (Releases / Unreleased tabs, search, filters, pages, all kept in the URL) and `/changelog/[version]`.
 
 ### Backend integration
 

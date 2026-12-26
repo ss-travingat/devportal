@@ -75,7 +75,7 @@ export default function TestResults() {
   if (!data) {
     return (
       <p className={`${CARD} px-4 py-5 text-[13px] text-white/60`}>
-        No results yet. They appear here once the 200-photo test has run and been published.
+        The photos have not been published to devportal yet. The totals above are complete.
       </p>
     );
   }

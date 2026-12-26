@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { Check, ChevronRight, Circle, CircleDot } from 'lucide-react';
 import TestResults from '@/components/moderation/TestResults';
-import { OUTCOMES, PHASES, RULES, SUMMARY, type StepStatus } from '@/lib/moderation';
+import { OUTCOMES, PHASES, RULES, SUMMARY, TEST_FINDINGS, TEST_TABLES, type StepStatus } from '@/lib/moderation';
 
 export const metadata: Metadata = { title: 'Media Moderation - Devportal' };
 
@@ -15,6 +15,8 @@ const H2 = 'text-[17px] font-semibold text-white mb-1';
 const INTRO = 'text-[13px] text-white/60 mb-3';
 const CARD = 'rounded-lg border border-zinc-800/60 bg-[#0d0d0d]';
 const TH = 'px-4 py-2.5 text-left font-medium text-white/60';
+const TH_NUMBER = 'px-4 py-2.5 text-right font-medium text-white/60';
+const TD_NUMBER = 'px-4 py-2.5 text-right tabular-nums text-white/70';
 const TD = 'px-4 py-3 align-top text-white/70';
 
 export default function MediaModerationPage() {
@@ -82,6 +84,48 @@ export default function MediaModerationPage() {
 
         <div className="min-w-0 space-y-9 xl:order-first">
           <section>
+            <h2 className={H2}>Test results</h2>
+            <p className={INTRO}>
+              The same photos went through both services on 26 December 2026. We chose Amazon Rekognition.
+            </p>
+            <div className="space-y-4">
+              {TEST_TABLES.map((table) => (
+                <div key={table.title} className={`${CARD} overflow-x-auto`}>
+                  <table className="w-full min-w-[560px] text-[13px]">
+                    <caption className="px-4 pt-3 pb-1 text-left">
+                      <span className="block font-semibold text-white">{table.title}</span>
+                      <span className="block mt-0.5 text-[12px] text-white/60">{table.note}</span>
+                    </caption>
+                    <thead className="border-b border-zinc-800/60">
+                      <tr>
+                        <td className="px-4 py-2.5" />
+                        <th scope="col" className={TH_NUMBER}>Amazon</th>
+                        <th scope="col" className={TH_NUMBER}>Amazon, final rules</th>
+                        <th scope="col" className={TH_NUMBER}>Google</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-zinc-800/60">
+                      {table.rows.map((row) => (
+                        <tr key={row.label}>
+                          <th scope="row" className="px-4 py-2.5 text-left font-medium text-white">{row.label}</th>
+                          <td className={TD_NUMBER}>{row.amazon}</td>
+                          <td className={`${TD_NUMBER} font-medium text-white`}>{row.final}</td>
+                          <td className={TD_NUMBER}>{row.google}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ))}
+              <ul className={`${CARD} px-4 py-3 space-y-2 text-[13px] text-white/70 list-disc list-inside`}>
+                {TEST_FINDINGS.map((finding) => (
+                  <li key={finding}>{finding}</li>
+                ))}
+              </ul>
+            </div>
+          </section>
+
+          <section>
             <h2 className={H2}>What will happen to a photo</h2>
             <p className={INTRO}>Only clearly explicit photos are blocked automatically.</p>
             <div className={`${CARD} overflow-x-auto`}>
@@ -109,7 +153,7 @@ export default function MediaModerationPage() {
           <section>
             <h2 className={H2}>Starting rules</h2>
             <p className={INTRO}>
-              Our first guess, to be adjusted after the test and the trial. Amazon gives a score from 0 to 100, Google a
+              Adjusted after the test, and to be confirmed by the trial. We use the Amazon column. Amazon gives a score from 0 to 100, Google a
               rating in words.
             </p>
             <div className={`${CARD} overflow-x-auto`}>
@@ -135,9 +179,9 @@ export default function MediaModerationPage() {
           </section>
 
           <section>
-            <h2 className={H2}>Test results</h2>
+            <h2 className={H2}>The ordinary photos, one by one</h2>
             <p className={INTRO}>
-              The same ordinary travel photos, checked by both services. Every block or review here is a wrong flag.
+              Scored with the final rules. Every block or review here is a wrong flag.
             </p>
             <TestResults />
           </section>
