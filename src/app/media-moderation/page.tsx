@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Check, Circle, CircleDot } from 'lucide-react';
+import { Check, ChevronRight, Circle, CircleDot } from 'lucide-react';
 import TestResults from '@/components/moderation/TestResults';
 import { OUTCOMES, PHASES, RULES, SUMMARY, type StepStatus } from '@/lib/moderation';
 
@@ -22,7 +22,7 @@ export default function MediaModerationPage() {
   const done = steps.filter((s) => s.status === 'done').length;
 
   return (
-    <div className="px-4 sm:px-8 py-8 max-w-[900px] w-full">
+    <div className="px-4 sm:px-8 py-8 max-w-[1400px] w-full">
       <h1 className="text-[22px] font-bold tracking-tight text-white">Media Moderation</h1>
       <p className="text-[13px] text-white/60 mt-1 mb-6">
         An automatic check on every photo a member uploads: where the work stands, and how it will behave.
@@ -38,97 +38,111 @@ export default function MediaModerationPage() {
         ))}
       </dl>
 
-      <section className="mt-9">
-        <h2 className={H2}>Progress</h2>
-        <p className={INTRO}>
-          {done} of {steps.length} steps done.
-        </p>
-        <div className="space-y-4">
-          {PHASES.map((phase) => (
-            <div key={phase.name} className={CARD}>
-              <h3 className="px-4 py-2.5 text-[13px] font-semibold text-white border-b border-zinc-800/60">
-                {phase.name}
-              </h3>
-              <ul className="divide-y divide-zinc-800/60">
-                {phase.steps.map((step) => {
-                  const { label, icon: Icon, className } = STATUS[step.status];
-                  return (
-                    <li key={step.title} className="flex items-start gap-3 px-4 py-3">
-                      <Icon className={`w-4 h-4 mt-0.5 shrink-0 ${className}`} aria-hidden="true" />
-                      <div className="min-w-0 flex-1">
-                        <p className="text-[13px] font-medium text-white">{step.title}</p>
-                        <p className="text-[12px] text-white/60 mt-0.5">{step.detail}</p>
-                      </div>
-                      <span className={`text-[12px] shrink-0 ${className}`}>{label}</span>
-                    </li>
-                  );
-                })}
-              </ul>
+      <div className="mt-9 grid gap-9 xl:grid-cols-[340px_minmax(0,1fr)] xl:gap-8 items-start">
+        <section>
+          <h2 className={H2}>Progress</h2>
+          <p className={INTRO}>
+            {done} of {steps.length} steps done.
+          </p>
+          <div className="space-y-2">
+            {PHASES.map((phase) => {
+              const phaseDone = phase.steps.filter((step) => step.status === 'done').length;
+              return (
+                <details key={phase.name} className={`${CARD} group`}>
+                  <summary className="flex items-center gap-2 px-4 py-3 rounded-lg cursor-pointer list-none [&::-webkit-details-marker]:hidden hover:bg-zinc-800/30 transition-colors">
+                    <ChevronRight
+                      className="w-4 h-4 shrink-0 text-white/50 transition-transform group-open:rotate-90"
+                      aria-hidden="true"
+                    />
+                    <h3 className="min-w-0 flex-1 text-[13px] font-semibold text-white">{phase.name}</h3>
+                    <span className="text-[12px] tabular-nums text-white/60">
+                      {phaseDone} of {phase.steps.length}
+                    </span>
+                  </summary>
+                  <ul className="border-t border-zinc-800/60 divide-y divide-zinc-800/60">
+                    {phase.steps.map((step) => {
+                      const { label, icon: Icon, className } = STATUS[step.status];
+                      return (
+                        <li key={step.title} className="flex items-start gap-3 px-4 py-3">
+                          <Icon className={`w-4 h-4 mt-0.5 shrink-0 ${className}`} aria-hidden="true" />
+                          <div className="min-w-0 flex-1">
+                            <p className="text-[13px] font-medium text-white">{step.title}</p>
+                            <p className="text-[12px] text-white/60 mt-0.5">{step.detail}</p>
+                          </div>
+                          <span className={`text-[12px] shrink-0 ${className}`}>{label}</span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </details>
+              );
+            })}
+          </div>
+        </section>
+
+        <div className="min-w-0 space-y-9">
+          <section>
+            <h2 className={H2}>What will happen to a photo</h2>
+            <p className={INTRO}>Only clearly explicit photos are blocked automatically.</p>
+            <div className={`${CARD} overflow-x-auto`}>
+              <table className="w-full min-w-[560px] text-[13px]">
+                <thead className="border-b border-zinc-800/60">
+                  <tr>
+                    <th scope="col" className={TH}>Result</th>
+                    <th scope="col" className={TH}>Photo is</th>
+                    <th scope="col" className={TH}>What follows</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-zinc-800/60">
+                  {OUTCOMES.map((o) => (
+                    <tr key={o.result}>
+                      <th scope="row" className="px-4 py-3 align-top text-left font-medium text-white">{o.result}</th>
+                      <td className={TD}>{o.action}</td>
+                      <td className={TD}>{o.detail}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-          ))}
-        </div>
-      </section>
+          </section>
 
-      <section className="mt-9">
-        <h2 className={H2}>What will happen to a photo</h2>
-        <p className={INTRO}>Only clearly explicit photos are blocked automatically.</p>
-        <div className={`${CARD} overflow-x-auto`}>
-          <table className="w-full min-w-[560px] text-[13px]">
-            <thead className="border-b border-zinc-800/60">
-              <tr>
-                <th scope="col" className={TH}>Result</th>
-                <th scope="col" className={TH}>Photo is</th>
-                <th scope="col" className={TH}>What follows</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-800/60">
-              {OUTCOMES.map((o) => (
-                <tr key={o.result}>
-                  <th scope="row" className="px-4 py-3 align-top text-left font-medium text-white">{o.result}</th>
-                  <td className={TD}>{o.action}</td>
-                  <td className={TD}>{o.detail}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+          <section>
+            <h2 className={H2}>Starting rules</h2>
+            <p className={INTRO}>
+              Our first guess, to be adjusted after the test and the trial. Amazon gives a score from 0 to 100, Google a
+              rating in words.
+            </p>
+            <div className={`${CARD} overflow-x-auto`}>
+              <table className="w-full min-w-[600px] text-[13px]">
+                <thead className="border-b border-zinc-800/60">
+                  <tr>
+                    <th scope="col" className={`${TH} w-[130px]`}>Action</th>
+                    <th scope="col" className={TH}>Amazon Rekognition</th>
+                    <th scope="col" className={TH}>Google Vision</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-zinc-800/60">
+                  {RULES.map((r) => (
+                    <tr key={r.action}>
+                      <th scope="row" className="px-4 py-3 align-top text-left font-medium text-white">{r.action}</th>
+                      <td className={TD}>{r.amazon}</td>
+                      <td className={TD}>{r.google}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
 
-      <section className="mt-9">
-        <h2 className={H2}>Starting rules</h2>
-        <p className={INTRO}>
-          Our first guess, to be adjusted after the test and the trial. Amazon gives a score from 0 to 100, Google a
-          rating in words.
-        </p>
-        <div className={`${CARD} overflow-x-auto`}>
-          <table className="w-full min-w-[640px] text-[13px]">
-            <thead className="border-b border-zinc-800/60">
-              <tr>
-                <th scope="col" className={`${TH} w-[130px]`}>Action</th>
-                <th scope="col" className={TH}>Amazon Rekognition</th>
-                <th scope="col" className={TH}>Google Vision</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-800/60">
-              {RULES.map((r) => (
-                <tr key={r.action}>
-                  <th scope="row" className="px-4 py-3 align-top text-left font-medium text-white">{r.action}</th>
-                  <td className={TD}>{r.amazon}</td>
-                  <td className={TD}>{r.google}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <section>
+            <h2 className={H2}>Test results</h2>
+            <p className={INTRO}>
+              The same ordinary travel photos, checked by both services. Every block or review here is a wrong flag.
+            </p>
+            <TestResults />
+          </section>
         </div>
-      </section>
-
-      <section className="mt-9">
-        <h2 className={H2}>Test results</h2>
-        <p className={INTRO}>
-          The same ordinary travel photos, checked by both services. Every block or review here is a wrong flag.
-        </p>
-        <TestResults />
-      </section>
+      </div>
     </div>
   );
 }

@@ -183,7 +183,7 @@ export default function TestResults() {
       {shown.length === 0 ? (
         <p className={`${CARD} px-4 py-5 text-[13px] text-white/60`}>No photos match.</p>
       ) : (
-        <ul className="grid gap-3 grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid gap-3 grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-2 2xl:grid-cols-3">
           {shown.map((photo) => (
             <PhotoCard key={photo.id} photo={photo} services={services} />
           ))}
