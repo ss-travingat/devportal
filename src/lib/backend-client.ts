@@ -62,7 +62,8 @@ export async function backendFetch(path: string, options: RequestInit = {}): Pro
   });
 }
 
-async function devFetch(path: string, options: RequestInit): Promise<Response> {
+/** Always the dev server, whatever the Production / Dev switch says. */
+export async function devFetch(path: string, options: RequestInit): Promise<Response> {
   if (!DEV_DEVPORTAL_TOKEN) {
     return Response.json(
       { error: 'The dev server is not set up in devportal (DEV_DEVPORTAL_API_TOKEN is missing).', is_offline: true },

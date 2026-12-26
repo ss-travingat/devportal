@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Check, Circle, CircleDot } from 'lucide-react';
+import TestResults from '@/components/moderation/TestResults';
 import { OUTCOMES, PHASES, RULES, SUMMARY, type StepStatus } from '@/lib/moderation';
 
 export const metadata: Metadata = { title: 'Media Moderation - Devportal' };
@@ -123,10 +124,10 @@ export default function MediaModerationPage() {
 
       <section className="mt-9">
         <h2 className={H2}>Test results</h2>
-        <p className={`${CARD} px-4 py-5 text-[13px] text-white/60`}>
-          The 200-photo test has not run yet. Its results will show how many ordinary photos each service would block or
-          send to review, and how long each one takes.
+        <p className={INTRO}>
+          The same ordinary travel photos, checked by both services. Every block or review here is a wrong flag.
         </p>
+        <TestResults />
       </section>
     </div>
   );
