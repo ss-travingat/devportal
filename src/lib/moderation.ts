@@ -29,14 +29,14 @@ export const PHASES: ModerationPhase[] = [
       {
         title: "Amazon's AI opt-out",
         detail: 'Set in AWS Organizations and checked on the account, before any photo is sent.',
-        status: 'next',
+        status: 'done',
       },
       {
         title: 'Restricted keys',
         detail: 'Amazon: a user that can only check photos. Google: a key that only works with the Vision API.',
-        status: 'next',
+        status: 'done',
       },
-      { title: 'Budget alerts', detail: 'One in each account.', status: 'next' },
+      { title: 'Budget alerts', detail: 'One in each account.', status: 'done' },
       {
         title: 'About 200 travel photos',
         detail: 'Beaches, swimwear, statues, temples, festivals, bars, markets and museums, all with permission to use.',
