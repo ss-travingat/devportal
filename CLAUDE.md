@@ -23,7 +23,7 @@ There is no test setup and no separate type-check script; `tsc` runs implicitly 
 
 ### Routing
 
-Next.js App Router (Next 16, React 19) under `src/app/`. Pages: `/` (dashboard), `/login`, `/signin`, `/service-payments` (subscriptions), `/media-portal`, `/media-engine` and `/media-engine/[id]`, `/media-moderation` (status and steps of the photo check from `src/lib/moderation.ts`, the tested photos with each service's result (ordinary and difficult ones in separate tabs, the difficult ones blurred until opened), and "Download report": a PDF made in the browser by `src/lib/moderation-report.ts` with the test totals, findings and rules from the same file) and `/media-moderation/[id]` (one tested photo; the tab, filter and folder stay in the URL). `/api/moderation/test-results` always asks the dev backend, which reads a private R2 bucket and signs 15-minute photo links, `/tech-docs` and `/tech-docs/[slug]`, `/changelog` (Releases / Unreleased tabs, search, filters, pages, all kept in the URL) and `/changelog/[version]`.
+Next.js App Router (Next 16, React 19) under `src/app/`. Pages: `/` (dashboard), `/login`, `/signin`, `/service-payments` (subscriptions), `/media-portal`, `/media-engine` and `/media-engine/[id]`, `/media-moderation` (status and steps of the photo check from `src/lib/moderation.ts`, and "Download report": a PDF made in the browser by `src/lib/moderation-report.ts` with the test totals, findings and rules from the same file), `/tech-docs` and `/tech-docs/[slug]`, `/changelog` (Releases / Unreleased tabs, search, filters, pages, all kept in the URL) and `/changelog/[version]`.
 
 ### Backend integration
 

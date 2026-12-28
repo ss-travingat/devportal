@@ -1,8 +1,6 @@
-import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { Check, ChevronRight, Circle, CircleDot } from 'lucide-react';
 import ReportButton from '@/components/moderation/ReportButton';
-import TestResults from '@/components/moderation/TestResults';
 import { PHASES, SUMMARY, type StepStatus } from '@/lib/moderation';
 
 export const metadata: Metadata = { title: 'Media Moderation - Devportal' };
@@ -27,7 +25,7 @@ export default function MediaModerationPage() {
         <div>
           <h1 className="text-[22px] font-bold tracking-tight text-white">Media Moderation</h1>
           <p className="text-[13px] text-white/60 mt-1">
-            An automatic check on every photo a member uploads: where the work stands, and the photos we tested.
+            An automatic check on every photo a member uploads: where the work stands. The report has the test results and the rules.
           </p>
         </div>
         <ReportButton />
@@ -43,7 +41,7 @@ export default function MediaModerationPage() {
         ))}
       </dl>
 
-      <div className="mt-9 grid gap-9 xl:grid-cols-[minmax(0,1fr)_340px] xl:gap-8 items-start">
+      <div className="mt-9 max-w-3xl">
         <section>
           <h2 className={H2}>Progress</h2>
           <p className={INTRO}>
@@ -83,13 +81,6 @@ export default function MediaModerationPage() {
               );
             })}
           </div>
-        </section>
-
-        <section className="min-w-0 xl:order-first">
-          <h2 className="text-[17px] font-semibold text-white mb-3">Test photos</h2>
-          <Suspense fallback={<p className={`${CARD} px-4 py-5 text-[13px] text-white/60`}>Loading results...</p>}>
-            <TestResults />
-          </Suspense>
         </section>
       </div>
     </div>
