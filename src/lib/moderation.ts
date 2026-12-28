@@ -17,7 +17,7 @@ export interface ModerationPhase {
 export const SUMMARY = [
   { label: 'Moderation', value: 'Working on dev', note: 'It records results and blocks nothing by itself. Not on the live site yet' },
   { label: 'Service', value: 'Amazon Rekognition', note: 'Chosen after the test on 26 December 2026' },
-  { label: 'Next', value: 'Message for members', note: 'Asks for another photo when one is blocked' },
+  { label: 'Next', value: 'Trial on real uploads', note: 'At least 7 days on the live site, blocking nothing by itself' },
 ];
 
 export const PHASES: ModerationPhase[] = [
@@ -50,13 +50,13 @@ export const PHASES: ModerationPhase[] = [
     steps: [
       { title: 'Check in the media engine', detail: 'Runs before the finished photo is published.', status: 'done' },
       { title: 'Photo review page in admin', detail: 'Shows the photo, its owner and the reason, with Keep and Block. A blocked photo can be brought back for 30 days.', status: 'done' },
-      { title: 'Message for members', detail: 'Asks them to choose another photo when one is blocked.', status: 'next' },
+      { title: 'Message for members', detail: 'Get Featured and the Explorer Card form say why a photo was removed and ask for another one. A form that was already open can\'t save it back.', status: 'done' },
     ],
   },
   {
     name: '3. Trial on real uploads',
     steps: [
-      { title: 'See how nudity is handled', detail: 'The test had no explicit photos, so this has to be known before blocking.', status: 'todo' },
+      { title: 'See how nudity is handled', detail: 'The test had no explicit photos, so this has to be known before blocking.', status: 'next' },
       { title: 'At least 7 days, blocking nothing', detail: 'Records what it would do, so the rules can be adjusted.', status: 'todo' },
     ],
   },
