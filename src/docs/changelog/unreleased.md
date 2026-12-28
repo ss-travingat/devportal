@@ -118,11 +118,11 @@ The step still opened on "Alphabetical", next to "Regions". It now shows **Regio
 
 ## Behind the scenes
 
-### Browser tests run before every deploy
+### Browser tests run before every release
 
 Tags: CI, Releases
 
-Every deploy, to the dev server or to production, now waits for the browser tests, which run on the dev server. If one fails, nothing is deployed.
+Every production release now waits for the browser tests, which run on the dev server. If one fails, nothing is released. Dev deploys don't wait; the same tests check dev every night.
 
 ### Local development stays away from production
 
