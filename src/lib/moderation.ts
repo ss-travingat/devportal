@@ -15,9 +15,9 @@ export interface ModerationPhase {
 }
 
 export const SUMMARY = [
-  { label: 'Moderation', value: 'Not built yet', note: 'Photos are published without a check' },
+  { label: 'Moderation', value: 'Working on dev', note: 'It records results and blocks nothing by itself. Not on the live site yet' },
   { label: 'Service', value: 'Amazon Rekognition', note: 'Chosen after the test on 26 December 2026' },
-  { label: 'Next', value: 'Build the check', note: 'In the media engine, before a photo is published' },
+  { label: 'Next', value: 'Message for members', note: 'Asks for another photo when one is blocked' },
 ];
 
 export const PHASES: ModerationPhase[] = [
@@ -48,9 +48,9 @@ export const PHASES: ModerationPhase[] = [
   {
     name: '2. Build and test',
     steps: [
-      { title: 'Check in the media engine', detail: 'Runs before the finished photo is published.', status: 'next' },
-      { title: 'Photo review page in admin', detail: 'Shows the photo, its owner and the reason, with Approve and Block.', status: 'todo' },
-      { title: 'Message for members', detail: 'Asks them to choose another photo when one is blocked.', status: 'todo' },
+      { title: 'Check in the media engine', detail: 'Runs before the finished photo is published.', status: 'done' },
+      { title: 'Photo review page in admin', detail: 'Shows the photo, its owner and the reason, with Keep and Block. A blocked photo can be brought back for 30 days.', status: 'done' },
+      { title: 'Message for members', detail: 'Asks them to choose another photo when one is blocked.', status: 'next' },
     ],
   },
   {
