@@ -532,7 +532,7 @@ EOF
 
 ### 3.1 Whole stack to a new server
 
-> Since 2026-12-17 this moves the **main** server only. Admin and monitoring live on the load-test server: skip their lines below (clone, env, start). The new main also needs, before step 5: WireGuard as `10.8.0.1` (copy `/etc/wireguard/` from the old main, then update the `Endpoint` in the media and load-test servers' `wg0.conf` and their `ufw` rules for UDP 51820), the Docker-after-`wg0` drop-in (`backend/scripts/setup_wireguard.sh` writes it), `travingat-edge-firewall` (travingat-loadtest repo, `server/firewall/`), and afterwards the exporters and Promtail. Stop the media workers during the window (step 3), since they write to the database.
+> Since 2026-12-17 this moves the **main** server only. Admin and monitoring stay on the load-test server, so they aren't in the steps below; admin's settings are in `~/.env.admin` there, not on main. The new main also needs, before step 5: WireGuard as `10.8.0.1` (copy `/etc/wireguard/` from the old main, then update the `Endpoint` in the media and load-test servers' `wg0.conf` and their `ufw` rules for UDP 51820), the Docker-after-`wg0` drop-in (`backend/scripts/setup_wireguard.sh` writes it), `travingat-edge-firewall` (travingat-loadtest repo, `server/firewall/`), and afterwards the exporters and Promtail. Stop the media workers during the window (step 3), since they write to the database.
 
 ```mermaid
 flowchart TD
@@ -555,7 +555,6 @@ curl -fsSL https://get.docker.com | sh && systemctl enable --now docker
 mkdir -p /root/travingat /root/backups && cd /root/travingat
 git clone https://github.com/ss-travingat/travingat-backend.git backend
 git clone https://github.com/ss-travingat/travingat-landing.git travingat-landing
-git clone https://github.com/ss-travingat/travingat-admin.git travingat-admin
 docker network create travingat-net
 ```
 
@@ -564,10 +563,9 @@ Add the GitHub Actions deploy public key to `/root/.ssh/authorized_keys`, or gen
 **2. Copy the env files** from the old server. Run this from the new server, or go through your own machine:
 
 ```bash
-scp root@<old-ip>:'/root/.env.backend /root/.env.landing /root/.env.admin' /root/
+scp root@<old-ip>:'/root/.env.backend /root/.env.landing' /root/
 cp /root/.env.backend  /root/travingat/backend/.env.prod
 cp /root/.env.landing  /root/travingat/travingat-landing/.env.prod
-cp /root/.env.admin    /root/travingat/travingat-admin/.env.prod
 ```
 
 These files hold every secret: database password, Redis password, R2 keys, email, `REVALIDATION_SECRET`, `METRICS_TOKEN`. Never commit them.
@@ -604,7 +602,6 @@ docker exec -i travingat-db pg_restore -U travingat_user -d travingat_prod --no-
 ```bash
 cd /root/travingat/backend            && bash scripts/deploy_production.sh
 cd /root/travingat/travingat-landing  && docker compose -f docker-compose.prod.yml up -d --build
-cd /root/travingat/travingat-admin    && docker compose -f docker-compose.prod.yml up -d --build
 docker ps --format 'table {{.Names}}\t{{.Status}}'
 ```
 
