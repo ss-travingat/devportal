@@ -3,7 +3,7 @@ title: Runbook — Troubleshooting, Restore & Server Migration
 description: Step-by-step procedures for when something is down, for restoring the database from a backup, and for moving one service or the whole stack to another server.
 category: Operations
 author: Travingat Engineering
-updatedAt: 2026-12-24
+updatedAt: 2026-12-29
 ---
 
 # Runbook — Troubleshooting, Restore & Server Migration
@@ -38,7 +38,7 @@ Use this page when production is down, when you need to restore the database, or
 | Docker network                     | `travingat-net` (external; created by the deploy scripts)                                                                                                                                                                                                                                                                                                                          |
 | Database volume                    | `postgres_data` (Docker named volume, usually `backend_postgres_data`)                                                                                                                                                                                                                                                                                                             |
 | Backups in R2                      | bucket `travingat-db-backups`: `backups/hourly/db_backup_travingat_prod_<YYYYMMDD_HHMMSS>.dump` (24 h) and `backups/daily/travingat_prod_<YYYYMMDD>.dump` (30 days)                                                                                                                                                                                                                |
-| Manual dumps                       | `~/backups/` on the server                                                                                                                                                                                                                                                                                                                                                         |
+| Manual dumps                       | `~/backups/` on the server; `.dump` files are deleted after 30 days                                                                                                                                                                                                                                                                                                                |
 | Health checks                      | `https://api.travingat.com/api/health`, `https://app.travingat.com/api/health`; admin from the load-test server: `curl http://127.0.0.1:3000/api/health` (the public URL is behind Cloudflare Access)                                                                                                                                                                              |
 | Redeploy without a code change     | GitHub → repo → **Actions → Deploy … → Run workflow**: pick a release tag (`v…`) to redeploy production; on `main` it redeploys dev
 | devportal                          | Vercel (not on the server)                                                                                                                                                                                                                                                                                                                                                         |
@@ -92,7 +92,7 @@ flowchart TD
    ```bash
    docker system prune -af --volumes=false
    docker builder prune -af
-   ls -lh ~/backups/          # delete old manual dumps you no longer need
+   ls -lh ~/backups/          # delete dumps you no longer need; the rest go after 30 days (section 2)
    ```
 4. **Bring the backend stack back:**
    ```bash
@@ -467,6 +467,65 @@ A backup you have never restored is a guess. Once a month, on your own machine:
    ```
 4. Note the date and the dump's size in the incident log, then `docker rm -f restore-drill`.
 
+### Manual dumps are deleted after 30 days
+
+The privacy policy draft promises that backups are kept for up to 30 days. R2 expires its own copies; for the ones made by hand, main runs `travingat-prune-manual-dumps.timer` every day at 04:45 server time (9:15 AM IST, or 8:15 AM during European summer time). It deletes `.dump` files in `/root/backups` (and one folder level below) that are 30 days old, and nothing else. To keep a dump longer, store it outside that folder, and remember that the promise covers it too.
+
+```bash
+travingat-prune-manual-dumps --dry-run          # what would be deleted now
+systemctl list-timers travingat-prune-manual-dumps.timer   # when it runs next
+journalctl -u travingat-prune-manual-dumps -n 20           # what it deleted
+```
+
+The job lives only on the server, not in a repo, so **a new server needs it set up again**. While the old server is reachable, copy it from there, on the new server:
+
+```bash
+scp root@<old-ip>:/usr/local/sbin/travingat-prune-manual-dumps /usr/local/sbin/
+scp root@<old-ip>:'/etc/systemd/system/travingat-prune-manual-dumps.*' /etc/systemd/system/
+chmod 755 /usr/local/sbin/travingat-prune-manual-dumps
+systemctl daemon-reload && systemctl enable --now travingat-prune-manual-dumps.timer
+```
+
+If the old server is gone, create the three files first, then run the last two commands above:
+
+```bash
+cat > /usr/local/sbin/travingat-prune-manual-dumps <<'EOF'
+#!/bin/bash
+# Deletes manual database copies (*.dump) in /root/backups once they are 30 days old,
+# because the privacy policy promises backups are kept for up to 30 days. Nothing else in
+# the folder is touched. The automatic backups are in Cloudflare R2, not here.
+# Run daily by travingat-prune-manual-dumps.timer. To see what would go:  --dry-run
+# Log:  journalctl -u travingat-prune-manual-dumps
+set -euo pipefail
+DIR="${BACKUP_DIR:-/root/backups}"
+MINUTES=$((30 * 24 * 60))
+[ -d "$DIR" ] || { echo "No folder $DIR; nothing to do"; exit 0; }
+action=(-print -delete); word="Deleted"
+if [ "${1:-}" = "--dry-run" ]; then action=(-print); word="Would delete"; fi
+gone=$(find "$DIR" -xdev -maxdepth 2 -type f -name '*.dump' -mmin "+$MINUTES" "${action[@]}")
+[ -z "$gone" ] && echo "$word nothing in $DIR" || echo "$gone" | sed "s/^/$word /"
+EOF
+cat > /etc/systemd/system/travingat-prune-manual-dumps.service <<'EOF'
+[Unit]
+Description=Delete manual database copies in /root/backups that are 30 days old
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/travingat-prune-manual-dumps
+EOF
+cat > /etc/systemd/system/travingat-prune-manual-dumps.timer <<'EOF'
+[Unit]
+Description=Daily cleanup of manual database copies
+
+[Timer]
+OnCalendar=*-*-* 04:45:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+```
+
 ---
 
 ## 3. Move to another server
@@ -567,6 +626,7 @@ The census should show the same profile and image counts as on the old server.
 
 - Watch `docker logs -f travingat-backend` and the [Media Engine](/tech-docs/Media-Engine) dashboard.
 - Check that the next hourly backup appears in R2.
+- Set up the daily cleanup of manual dumps (section 2, "Manual dumps are deleted after 30 days").
 - Keep the old server **stopped but not deleted** for a few days. Don't restart its backend: it would write to its own, now stale, database.
 
 ### 3.2 Move a single service
@@ -594,7 +654,7 @@ docker exec travingat-backend python scripts/verify_db_parity.py \
 
 - Write down what happened, how it was found and what fixed it, and link it here if it's likely to happen again.
 - If data was restored, tell the team what time the data was restored to.
-- Delete scratch databases and old manual dumps you no longer need. Keep at least the most recent good one.
+- Delete scratch databases. Old manual dumps are deleted by themselves after 30 days.
 
 ## 5. Add a release to the changelog
 
