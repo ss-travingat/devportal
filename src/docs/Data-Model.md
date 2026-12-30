@@ -290,6 +290,7 @@ These links are matched by value, so the database does not enforce them:
 | :--- | :--- | :--- |
 | `users_otp.email` | `users_user.email` | OTPs exist before the account does |
 | `waitlist_waitlistentry.email` | `users_user.email` | `user_id` is filled in once an account exists |
+| `users_termsacceptance.user_id` | `users_user.id` | Deliberately no FK: the record of who accepted the Terms stays after the account is deleted. The database refuses to change or delete its rows (see Explorer Cards) |
 | Image `url` columns on the profile image tables | R2 objects / `media_engine_mediaasset.remote_key` | URL strings, not FKs |
 | `media_engine_usageevent.media_id` | `media_engine_mediaasset.id` | bare UUID |
 | `devportal_devportalimageupload.media_asset_id` | `media_engine_mediaasset.id` | bare UUID |

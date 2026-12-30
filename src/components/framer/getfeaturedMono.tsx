@@ -1161,12 +1161,60 @@ function InfoTooltip({ title, children }) {
     )
 }
 
+// The backend's `featuredTerms` block; the rest is only there when it is required.
+type TermsState = {
+    required: boolean
+    version?: string
+    statement?: string
+    button_label?: string
+    terms_url?: string
+    privacy_url?: string
+}
+
+const TERMS_NOT_TICKED = "Tick the box to accept the Terms"
+
+// Copy of src/components/ui/TermsCheckbox.tsx (Framer can't import it). The
+// backend sends the sentence and records it, so it is shown word for word.
+function TermsCheckbox({ terms, ticked, onChange, error }) {
+    const links = { "Terms of service": terms.terms_url, "Privacy policy": terms.privacy_url }
+    return (
+        <div className="tf-t-field">
+            <label className={`tf-t-box${error ? " tf-t-boxError" : ""}`}>
+                <input
+                    type="checkbox"
+                    checked={ticked}
+                    onChange={(e) => onChange(e.target.checked)}
+                    aria-invalid={!!error}
+                    aria-describedby={error ? "tf-terms-error" : undefined}
+                    className="tf-t-check"
+                />
+                <span className="tf-t-text">
+                    {terms.statement.split(/(Terms of service|Privacy policy)/).map((part, i) =>
+                        links[part] ? (
+                            <a key={i} href={links[part]} target="_blank" rel="noopener noreferrer" className="tf-t-link">
+                                {part}
+                            </a>
+                        ) : (
+                            part
+                        )
+                    )}
+                </span>
+            </label>
+            {error && (
+                <p id="tf-terms-error" role="alert" className="tf-t-error">
+                    {error}
+                </p>
+            )}
+        </div>
+    )
+}
+
 function FormStep({
     email, firstName, setFirstName, lastName, setLastName, selectedCountry, setSelectedCountry,
     visitedCount, setVisitedCount, linkInput, setLinkInput, links, setLinks, linkCheckResults,
     setLinkCheckResults, isDropdownOpen, setIsDropdownOpen, countrySearchQuery, setCountrySearchQuery,
     filteredCountries, isAppValid, isVisitedCountOverLimit, isLinkInputValid, linkInputErrorMessage,
-    isLoading, signedIn, onLogout, onSubmitApplication,
+    isLoading, signedIn, terms, termsTicked, onTermsTickedChange, termsError, onLogout, onSubmitApplication,
 }) {
     const nameOnly = (v: string) => v.replace(/[^a-zA-ZÀ-ÖØ-öø-ÿ '\-]/g, "")
     return (
@@ -1334,12 +1382,16 @@ function FormStep({
                 ))}
             </div>
 
+            {terms?.required && (
+                <TermsCheckbox terms={terms} ticked={termsTicked} onChange={onTermsTickedChange} error={termsError} />
+            )}
+
             <button
                 className={`tf-f-submitBtn${isAppValid && !isLoading ? " tf-f-submitBtnActive" : ""}`}
                 disabled={!isAppValid || isLoading}
                 onClick={onSubmitApplication}
             >
-                {isLoading ? "Submitting..." : "Submit"}
+                {isLoading ? "Submitting..." : terms?.required ? terms.button_label : "Submit"}
             </button>
 
             <div className="tf-f-footer">
@@ -1476,6 +1528,15 @@ const GetFeaturedFlow = ({ notifyError, reportFailure }) => {
     const [firstName, setFirstName] = useState("")
     const [lastName, setLastName] = useState("")
     const [visitedCount, setVisitedCount] = useState("")
+    // The Terms box on the application form: only for someone who hasn't accepted this version.
+    const [terms, setTerms] = useState<TermsState | null>(null)
+    const [termsTicked, setTermsTicked] = useState(false)
+    const [termsError, setTermsError] = useState<string | null>(null)
+    const askTerms = (next: TermsState | null, message: string | null = null) => {
+        setTerms(next)
+        setTermsTicked(false)
+        setTermsError(message)
+    }
     const inputRefs = useRef<(HTMLInputElement | null)[]>([])
     // Where a Turnstile checkbox appears (above Send code / Resend code).
     const turnstileSlotRef = useRef<HTMLDivElement>(null)
@@ -1608,6 +1669,7 @@ const GetFeaturedFlow = ({ notifyError, reportFailure }) => {
                 if (code) setSelectedCountry(code)
                 if (u.visited_count != null) setVisitedCount(u.visited_count.toString())
                 if (Array.isArray(u.links)) setLinks(u.links)
+                askTerms(data.featuredTerms ?? null)
                 setStep("application")
             })
             .catch(() => {})
@@ -1711,6 +1773,7 @@ const GetFeaturedFlow = ({ notifyError, reportFailure }) => {
         setIsLoading(false)
         if (res.user || res.explorerCard) prefillFrom(res.user, res.explorerCard)
         setSignedIn(true)
+        askTerms(res.featuredTerms ?? null)
         setStep("application")
     }
 
@@ -1776,9 +1839,14 @@ const GetFeaturedFlow = ({ notifyError, reportFailure }) => {
         setLinks([])
         setLinkCheckResults({})
         setSelectedCountry(null)
+        askTerms(null)
     }
 
     const handleSubmitApplication = async () => {
+        if (terms?.required && !termsTicked) {
+            setTermsError(TERMS_NOT_TICKED)
+            return
+        }
         setIsLoading(true)
         const validLinks = links
             .filter((l) => l && l.trim().length > 0)
@@ -1791,6 +1859,7 @@ const GetFeaturedFlow = ({ notifyError, reportFailure }) => {
             visitedCount: Number(visitedCount),
             links: validLinks,
             link_statuses: linkCheckResults,
+            ...(terms?.required && { terms: { accepted: true, version: terms.version } }),
         })
         setIsLoading(false)
         const res = result.data
@@ -1805,6 +1874,11 @@ const GetFeaturedFlow = ({ notifyError, reportFailure }) => {
             if (res.reapplyLimitReached) {
                 setStatusVariant("reapply_limit")
                 setStep("status")
+                return
+            }
+            if (res.terms?.required) {
+                // The Terms changed, or this page didn't know to ask: show the box, keep the answers.
+                askTerms(res.terms, res.error)
                 return
             }
             notifyError(result.failure?.message || "Submission failed. Please try again.")
@@ -1920,6 +1994,13 @@ const GetFeaturedFlow = ({ notifyError, reportFailure }) => {
                     linkInputErrorMessage={linkInputErrorMessage}
                     isLoading={isLoading}
                     signedIn={signedIn}
+                    terms={terms}
+                    termsTicked={termsTicked}
+                    onTermsTickedChange={(ticked) => {
+                        setTermsTicked(ticked)
+                        setTermsError(null)
+                    }}
+                    termsError={termsError}
                     onLogout={handleLogout}
                     onSubmitApplication={handleSubmitApplication}
                 />
@@ -2513,6 +2594,32 @@ const CSS = `
 }
 .tf-f-dropdownItem:hover { background-color: #353535; }
 .tf-f-dropdownItemSelected { background-color: #5A45F9; }
+/* The Terms box (TermsCheckbox). */
+.tf-t-field { align-self: stretch; display: flex; flex-direction: column; gap: 8px; }
+.tf-t-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px;
+  background-color: black;
+  border: 1px solid #1e1e1e;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.tf-t-boxError { border-color: #ef4444; }
+.tf-t-check {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  accent-color: #5a45f9;
+  color-scheme: dark;
+  cursor: pointer;
+}
+.tf-t-text { color: white; font-size: 14px; line-height: 22px; text-align: left; }
+.tf-t-link { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.tf-t-link:hover { color: #7c3aed; }
+.tf-t-error { color: #ef4444; font-size: 12px; font-weight: 500; line-height: 16px; text-align: left; }
 .tf-f-submitBtn {
   align-self: stretch;
   padding: 10px 18px;

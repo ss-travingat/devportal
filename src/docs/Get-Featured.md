@@ -53,6 +53,8 @@ stateDiagram-v2
 
 The traveler verifies their email with a one-time code, then sends a short form: name, home country, number of countries visited, and their social or portfolio links. The fields are prefilled from any existing card or profile. A snapshot of exactly what they sent is kept on the waitlist entry (`featured_application`), so later edits elsewhere don't change what the reviewer sees.
 
+Someone who hasn't accepted the current Terms also ticks the Terms box above **Submit**. The tick goes with the application (`terms: {accepted: true, version}`) and is recorded with it. See [Terms acceptance](/tech-docs/Explorer-Cards).
+
 The team sees applications in admin under **Featured Requests**. Approving one sends "You've been selected to get featured on Travingat" with a link to the profile builder. Declining sends an email explaining why.
 
 ### Coming back to the application page
