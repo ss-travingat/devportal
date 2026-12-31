@@ -127,7 +127,7 @@ export default function TechDocDetailClient({ slug }: { slug: string }) {
     <div className="flex min-h-0 flex-1">
       {/* Left sidebar: all documents + table of contents (desktop only) */}
       <aside className="hidden lg:flex flex-col w-[240px] shrink-0 border-r border-zinc-800/40">
-        <div className="sticky top-[52px] p-5 overflow-y-auto max-h-[calc(100vh-52px)] space-y-6">
+        <div className="sticky top-0 p-5 overflow-y-auto max-h-screen space-y-6">
           <nav aria-label="All documents">
             <p className="text-[10px] font-semibold tracking-widest text-white/30 uppercase mb-3">
               Documents

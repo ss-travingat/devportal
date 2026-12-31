@@ -1,0 +1,279 @@
+/* The sidebar shows from 64rem up, Tailwind's "lg". Whether it is collapsed is on <html>,
+   set before the first paint (lib/sidebar-config.ts), so it never jumps while the page loads. */
+.shell {
+  --sidebar-width: 15rem;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 100vh;
+}
+:global(html[data-sidebar="collapsed"]) .shell {
+  --sidebar-width: 4.25rem;
+}
+.content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-x: clip;
+}
+.content:focus {
+  outline: none;
+}
+.sidebar,
+.dim {
+  display: none;
+}
+.topBar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 3.5rem;
+  padding: 0 var(--page-space-2) 0 var(--page-space-4);
+  border-bottom: 1px solid var(--color-black-400);
+  background: var(--color-black-900);
+}
+.home {
+  display: inline-flex;
+  padding: var(--space-1);
+  border-radius: var(--radius);
+  color: var(--color-white-50);
+}
+.navigation {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-6);
+}
+.groups,
+.group {
+  display: flex;
+  flex-direction: column;
+}
+.groups {
+  gap: var(--space-5);
+}
+.group {
+  gap: calc(2em / 16);
+}
+.groupLabel {
+  padding: 0 calc(12em / 12) calc(4em / 12);
+  color: var(--color-white-400);
+  font-size: var(--font-size-text-xs);
+  line-height: var(--line-height-text-xs);
+}
+.link {
+  display: flex;
+  align-items: center;
+  gap: calc(10em / 14);
+  box-sizing: border-box;
+  min-height: calc(44em / 14);
+  margin: 0;
+  padding: calc(8em / 14) calc(12em / 14);
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--color-white-300);
+  font-family: var(--font-family-text);
+  font-size: var(--font-size-text-sm);
+  font-weight: var(--weight-medium);
+  line-height: var(--line-height-text-sm);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 150ms, color 150ms;
+}
+.link > svg {
+  flex-shrink: 0;
+}
+.label,
+.groupLabel {
+  white-space: nowrap;
+}
+.link:hover {
+  background: var(--color-black-700);
+  color: var(--color-white-50);
+}
+.link[aria-current="page"] {
+  background: var(--color-black-300);
+  color: var(--color-white-50);
+}
+.link:focus-visible,
+.home:focus-visible {
+  outline: 2px solid var(--color-white-50);
+  outline-offset: 2px;
+}
+.away {
+  margin-left: auto;
+  color: var(--color-white-500);
+}
+.account {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-black-400);
+}
+.user {
+  display: flex;
+  align-items: center;
+  gap: calc(10em / 16);
+  /* Its middle is in line with the icons above and below. */
+  padding: 0 var(--space-3) 0 calc(5em / 16);
+}
+.initial {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: calc(32em / 14);
+  height: calc(32em / 14);
+  border-radius: var(--radius-full);
+  background: var(--color-black-100);
+  color: var(--color-white-50);
+  font-size: var(--font-size-text-sm);
+  font-weight: var(--weight-semibold);
+  line-height: 1;
+}
+.signOut,
+.signOut:hover {
+  color: var(--color-danger-400);
+}
+.who {
+  min-width: 0;
+  overflow: hidden;
+  /* Never wraps, so nothing moves when the sidebar gets narrow. */
+  white-space: nowrap;
+}
+.skip {
+  position: fixed;
+  top: var(--page-space-2);
+  left: var(--page-space-2);
+  z-index: 60;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius);
+  background: var(--color-white-50);
+  color: var(--color-black-950);
+  transform: translateY(-200%);
+}
+.skip:focus {
+  transform: none;
+}
+
+@media (min-width: 64rem) {
+  .shell {
+    flex-direction: row;
+  }
+  .topBar {
+    display: none;
+  }
+  /* Keeps the room on the page. The drawer in it can be wider, over the page. */
+  .sidebar {
+    position: sticky;
+    top: 0;
+    flex-shrink: 0;
+    display: block;
+    width: var(--sidebar-width);
+    height: 100vh;
+    z-index: 0;
+    /* Closing, it stays above the dimmed page until that has faded. */
+    transition: z-index 250ms step-end;
+  }
+  /* Over the older pages' sticky headers. Only now, so popups still cover the sidebar. */
+  .sidebar[data-peeking="true"] {
+    z-index: 60;
+    transition: none;
+  }
+  .dim {
+    position: fixed;
+    inset: 0;
+    z-index: 59;
+    display: block;
+    /* The blur itself grows. Fading in a finished blur would draw it over the sharp text, which then glows. */
+    background: transparent;
+    -webkit-backdrop-filter: blur(0);
+    backdrop-filter: blur(0);
+    /* Hidden once clear: an unseen blur would still cost drawing time. */
+    visibility: hidden;
+    pointer-events: none;
+    transition: background-color 250ms ease, -webkit-backdrop-filter 250ms ease, backdrop-filter 250ms ease, visibility 250ms step-end;
+  }
+  .dim[data-shown="true"] {
+    background: var(--color-overlay);
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+    visibility: visible;
+    pointer-events: auto;
+    transition: background-color 250ms ease, -webkit-backdrop-filter 250ms ease, backdrop-filter 250ms ease;
+  }
+  .drawer {
+    display: flex;
+    flex-direction: column;
+    gap: var(--page-space-6);
+    box-sizing: border-box;
+    width: 15rem;
+    height: 100%;
+    padding: var(--page-space-5) var(--page-space-3) var(--page-space-4);
+    border-right: 1px solid var(--color-black-400);
+    background: var(--color-black-900);
+    overflow: hidden auto;
+    transition: width 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .sidebar[data-peeking="true"] .drawer {
+    box-shadow: var(--shadow-dialog);
+  }
+  .drawerTop {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 2.25rem;
+  }
+  .drawerTop .home {
+    flex-shrink: 0;
+    margin-left: var(--page-space-2);
+    overflow: hidden;
+  }
+  .label,
+  .groupLabel,
+  .who,
+  .away {
+    transition: opacity 150ms;
+  }
+
+  /* Collapsed: the icons stay exactly where they are, and the words fade out. */
+  :global(html[data-sidebar="collapsed"]) .sidebar:not([data-peeking="true"]) .drawer {
+    width: 4.25rem;
+    scrollbar-width: none;
+  }
+  :global(html[data-sidebar="collapsed"]) .sidebar:not([data-peeking="true"]) :is(.label, .groupLabel, .who, .away) {
+    opacity: 0;
+  }
+  :global(html[data-sidebar="collapsed"]) .sidebar:not([data-peeking="true"]) .link {
+    overflow: hidden;
+  }
+  /* Only the bird of the logo. */
+  :global(html[data-sidebar="collapsed"]) .sidebar:not([data-peeking="true"]) .home {
+    width: 1.8rem;
+  }
+  :global(html[data-sidebar="collapsed"]) .sidebar:not([data-peeking="true"]) .toggle {
+    visibility: hidden;
+  }
+  .link {
+    min-height: calc(36em / 14);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidebar,
+  .dim,
+  .dim[data-shown="true"],
+  .drawer,
+  .label,
+  .groupLabel,
+  .who,
+  .away {
+    transition: none;
+  }
+}

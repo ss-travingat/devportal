@@ -1,10 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Geist, Geist_Mono } from "next/font/google";
-import Navbar from "@/components/Navbar";
-import MainShell from "@/components/MainShell";
+import AppShell, { Frame } from "@/components/shell/AppShell";
 import Providers from "@/components/Providers";
-import { MobileNavProvider } from "@/components/MobileNavContext";
 import { SIDEBAR_INIT_SCRIPT } from "@/lib/sidebar-config";
 import { inter, interDisplay } from "@/assets/fonts/inter";
 import "./globals.css";
@@ -23,8 +21,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Devportal - Developer Platform Infrastructure",
-  description: "Centralized management for developer infrastructure, media pipelines, and cloud services.",
+  title: "Devportal",
+  description: "Travingat's media pipeline, services and technical documentation.",
   // Internal tool: keep every page (including /login) out of search results.
   robots: { index: false, follow: false, nocache: true, googleBot: { index: false, follow: false } },
 };
@@ -38,32 +36,19 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} ${inter.variable} ${interDisplay.variable} h-full antialiased bg-[#121212]`}
+      className={`${geistSans.variable} ${geistMono.variable} ${inter.variable} ${interDisplay.variable} h-full antialiased`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: SIDEBAR_INIT_SCRIPT }} />
       </head>
-      <body className="min-h-screen bg-[#121212] text-white flex font-sans selection:bg-zinc-700 selection:text-white">
-        <MobileNavProvider>
-          <Suspense
-            fallback={
-              <div className="fixed left-0 top-0 bottom-0 w-[220px] bg-[#0d0d0d] border-r border-zinc-800/60 z-50 hidden md:flex" />
-            }
-          >
-            <Navbar />
+      <body className="min-h-screen text-white font-sans selection:bg-zinc-700 selection:text-white">
+        <Providers>
+          {/* On pages like /tech-docs/[slug] the address is only known once the page is asked for. Until then the frame
+              shows without marking a link. */}
+          <Suspense fallback={<Frame>{children}</Frame>}>
+            <AppShell>{children}</AppShell>
           </Suspense>
-          <Providers>
-            <Suspense fallback={
-              <main className="flex-1 min-w-0 md:ml-[220px] min-h-screen bg-[#121212] flex flex-col overflow-x-clip">
-                {children}
-              </main>
-            }>
-              <MainShell>
-                {children}
-              </MainShell>
-            </Suspense>
-          </Providers>
-        </MobileNavProvider>
+        </Providers>
       </body>
     </html>
   );

@@ -20,7 +20,14 @@ test("Media Engine, Home and Services say it when they open", async ({ signedIn:
   await expect(page.getByText(/Total Assets|No queue jobs found/)).toHaveCount(0);
 
   await page.goto("/");
-  await expect(page.getByText("Can't be reached")).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Failed jobs/ })).toContainText("Couldn't load");
+  await expect(page.getByRole("link", { name: /^Renewals/ })).toContainText("Couldn't load");
+  await expect(page.locator("dd").filter({ hasText: /^[\d$]/ })).toHaveCount(0);
+  await backend.up();
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByRole("link", { name: /^Failed jobs/ })).toContainText("14 failed");
+  await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
+  await backend.down();
 
   await page.goto("/service-payments");
   await expect(page.getByText("couldn't be loaded")).toBeVisible();

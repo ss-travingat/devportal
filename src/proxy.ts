@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { adminSessionCookie, clearAdminSessionCookies } from '@/lib/admin-session-cookie';
+import { safeNext } from '@/lib/safe-next';
 
 const BACKEND_URL = process.env.BACKEND_URL || 'http://127.0.0.1:8000';
 
@@ -75,10 +76,7 @@ async function handle(req: NextRequest) {
       return res;
     }
     if (isAuthenticated) {
-      // Same-site paths only: "//other.site" would otherwise leave devportal.
-      const next = url.searchParams.get('next');
-      const nextUrl = next && next.startsWith('/') && !next.startsWith('//') ? next : '/';
-      return NextResponse.redirect(new URL(nextUrl, req.url));
+      return NextResponse.redirect(new URL(safeNext(url.searchParams.get('next')), req.url));
     }
     return NextResponse.next({ request: { headers: requestHeaders } });
   }

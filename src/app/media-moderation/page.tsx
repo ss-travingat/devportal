@@ -3,7 +3,7 @@ import { Check, ChevronRight, Circle, CircleDot } from 'lucide-react';
 import ReportButton from '@/components/moderation/ReportButton';
 import { PHASES, SUMMARY, type StepStatus } from '@/lib/moderation';
 
-export const metadata: Metadata = { title: 'Media Moderation - Devportal' };
+export const metadata: Metadata = { title: 'Photo moderation - Devportal' };
 
 const STATUS: Record<StepStatus, { label: string; icon: typeof Check; className: string }> = {
   done: { label: 'Done', icon: Check, className: 'text-emerald-400' },
@@ -23,7 +23,7 @@ export default function MediaModerationPage() {
     <div className="px-4 sm:px-8 py-8 w-full">
       <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-[22px] font-bold tracking-tight text-white">Media Moderation</h1>
+          <h1 className="text-[22px] font-bold tracking-tight text-white">Photo moderation</h1>
           <p className="text-[13px] text-white/60 mt-1">
             An automatic check on every photo a member uploads: where the work stands. The report has the test results and the rules.
           </p>

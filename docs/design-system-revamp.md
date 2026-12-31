@@ -1,6 +1,6 @@
 # Devportal revamp: audit, plan and implementation plan
 
-1 January 2027. **Status:** Phases 0 and 1 are built. Phases 2 to 7 have not started.
+1 January 2027. **Status:** Phases 0 to 2 are built. Phases 3 to 7 have not started.
 
 **Goal:** rebuild every devportal screen with the Travingat design system, fix the UX, and remove the AI-generated look, as we did in admin. What the team can do, the page addresses and the API calls stay the same.
 
@@ -183,10 +183,10 @@ No current page changed: 57 pictures of every page at three sizes are identical 
 
 ## Phase 2: Frame, login and home
 
-- [ ] Sidebar and phone menu; remove the top path and "Back" button
-- [ ] Login
-- [ ] Home
-- [ ] Pages for "not found" and for a crash (devportal has neither today)
+- [x] Sidebar and phone menu; remove the top path and "Back" button
+- [x] Login. Also fixed: a link to the login page could send someone to another site after signing in
+- [x] Home
+- [x] Pages for "not found" and for a crash (devportal had neither)
 
 ## Phase 3: Docs and changelog
 

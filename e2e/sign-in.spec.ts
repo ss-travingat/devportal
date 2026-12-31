@@ -23,6 +23,15 @@ test("signing in with a code leads back to the page that was asked for", async (
   await expect(page).toHaveURL(/\/changelog\?tab=unreleased$/);
 });
 
+test("signing out leads to the login page and ends the sign-in", async ({ signedIn: page, isMobile }) => {
+  await page.goto("/");
+  if (isMobile) await page.getByRole("button", { name: "Open menu" }).click();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(/\/login/);
+  await page.goto("/changelog");
+  await expect(page).toHaveURL(/\/login\?next=%2Fchangelog/);
+});
+
 test("a sign-in that has ended leads to the login page", async ({ page, baseURL }) => {
   await page.context().addCookies([{ name: "admin_session", value: "expired", url: baseURL! }]);
   await page.goto("/media-engine");

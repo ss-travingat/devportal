@@ -208,7 +208,7 @@ const server = http.createServer((request, response) => {
       const cookie = /(?:^|;\s*)admin_session=([^;]+)/.exec(request.headers.cookie ?? "")?.[1];
       if (request.method === "DELETE") return send({ ok: true });
       const signedIn = !!cookie && cookie !== REFUSED_SESSION;
-      return send(signedIn ? { authenticated: true, email: "admin@example.com", role: "admin" } : { authenticated: false }, signedIn ? 200 : 401);
+      return send(signedIn ? { authenticated: true, account: { name: "Asha Rao", email: "asha@travingat.com", is_super_admin: false } } : { authenticated: false }, signedIn ? 200 : 401);
     }
     if (path === "/api/admin/login/request-code") return send({ ok: true });
     if (path === "/api/admin/login/verify") {

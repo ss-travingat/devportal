@@ -21,7 +21,7 @@ export default function TechDocsIndexPage() {
   return (
     <div className="px-8 py-8 max-w-[900px] w-full">
       <div className="mb-8">
-        <h1 className="text-[22px] font-bold tracking-tight text-white">Tech Documentation</h1>
+        <h1 className="text-[22px] font-bold tracking-tight text-white">Tech docs</h1>
         <p className="text-[13px] text-white/50 mt-1">
           Internal architecture guides, data model references, runbooks, and API docs.
         </p>

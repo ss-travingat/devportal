@@ -1,15 +1,7 @@
 @import "tailwindcss";
 
-/* Desktop sidebar collapsed state; set on <html> by src/lib/sidebar.ts (see data-sidebar) */
-@custom-variant sidebar-collapsed (html[data-sidebar="collapsed"] &);
-
-:root {
-  --background: #121212;
-  --foreground: #f4f4f5;
-}
-
 html, body {
-  background-color: #121212;
+  background-color: var(--color-black-900);
   color: #ffffff;
   font-family: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
   margin: 0;

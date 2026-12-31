@@ -155,7 +155,7 @@ export default function ServicePaymentsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-zinc-800">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2">
-            Service Payments
+            Services
           </h1>
           <p className="text-xs text-zinc-400 mt-0.5">
             Track subscriptions, vendor renewal schedules, and ownership accountability.

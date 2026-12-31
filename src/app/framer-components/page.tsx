@@ -6,7 +6,7 @@ export default function FramerComponentsIndexPage() {
   return (
     <div className="px-8 py-8 max-w-[1200px] w-full">
       <div className="mb-8">
-        <h1 className="text-[22px] font-bold tracking-tight text-white">Framer Components</h1>
+        <h1 className="text-[22px] font-bold tracking-tight text-white">Framer components</h1>
         <p className="text-[13px] text-white/60 mt-1">
           Live previews of the Framer code components from travingat-landing, rendered exactly as
           their source runs — plus a one-click download of each .tsx file.

@@ -670,7 +670,7 @@ export default function MediaEngineView() {
               <span className="p-2 bg-blue-500/10 border border-blue-500/20 rounded-lg text-blue-400 inline-flex">
                 <Cpu className="w-5 h-5" />
               </span>
-              <span>Media Engine</span>
+              <span>Media engine</span>
             </h1>
 
             {/* Live Sync Status Pill */}

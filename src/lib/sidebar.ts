@@ -1,9 +1,8 @@
 // Desktop sidebar collapse state.
 //
-// The source of truth is the `data-sidebar` attribute on <html>, which Tailwind
-// styles through the `sidebar-collapsed:` variant (see globals.css). An inline
-// script in <head> (SIDEBAR_INIT_SCRIPT) applies the saved choice before first
-// paint, so there is no flash and no animated collapse on page load.
+// The source of truth is the `data-sidebar` attribute on <html>, which components/shell/shell.module.css
+// reads. An inline script in <head> (SIDEBAR_INIT_SCRIPT) applies the saved choice before first paint, so
+// there is no flash and no animated collapse on page load.
 //
 // Client-only (uses a React hook). Server code must import from ./sidebar-config.
 

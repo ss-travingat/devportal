@@ -1,13 +1,10 @@
 "use client";
 
-// The design system's sign-in (design-system/login/LoginPage.tsx, design.travingat.com) is a copy
-// of this page: change both.
-
-import React, { Suspense, FormEvent, useState, useEffect, useRef } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import { AlertTriangle, ArrowRight, RefreshCw, Mail } from "lucide-react";
-import BrandLogo from "@/components/BrandLogo";
-import { OtpInput, type OtpInputHandle } from "@/components/OtpInput";
+import { FormEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { OtpInput, type OtpInputHandle, TextField } from "@/components/ui";
+import { Button, Logo, Spinner, Text, TextLink } from "@/design-system";
+import { safeNext } from "@/lib/safe-next";
+import styles from "./login.module.css";
 
 const CODE_LENGTH = 6;
 /** Admins are Travingat staff only. The backend enforces the same rule. */
@@ -16,20 +13,14 @@ const ADMIN_EMAIL = /^[^\s@]+@travingat\.com$/i;
 const RESEND_COOLDOWN_SECONDS = 60;
 const emptyCode = () => Array<string>(CODE_LENGTH).fill("");
 
-/** Only same-site paths: never send someone to another site after sign-in. */
-function safeNext(value: string | null) {
-  return value && value.startsWith("/") && !value.startsWith("//")
-    ? value
-    : "/";
-}
-
 /**
  * Counts down to a deadline, in whole seconds. It reads the clock each tick
  * (like the landing Get Featured form), so it stays right in a background tab.
  */
 function useCountdown() {
   const [deadline, setDeadline] = useState(0);
-  const [now, setNow] = useState(() => Date.now());
+  // Set by start(): the page is prepared before anyone opens it, when the clock means nothing yet.
+  const [now, setNow] = useState(0);
   useEffect(() => {
     if (deadline <= Date.now()) return;
     const t = setInterval(() => {
@@ -48,32 +39,30 @@ function useCountdown() {
   return [seconds, start] as const;
 }
 
-type PostResult = {
-  ok: boolean;
-  status: number;
-  data: Record<string, unknown>;
-  retryAfter: number;
-};
+/** A refused step: what the backend said, and for "too many attempts" how long to wait. */
+class Refused extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly wait: number,
+  ) {
+    super(message);
+  }
+}
 
-async function post(path: string, body: unknown): Promise<PostResult> {
-  const res = await fetch(path, {
+async function post(path: string, body: unknown): Promise<void> {
+  const response = await fetch(path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  const data = await res.json().catch(() => ({}));
-  const retryAfter =
-    Number(data?.retry_after) ||
-    parseInt(res.headers.get("Retry-After") || "60", 10) ||
-    60;
-  return { ok: res.ok, status: res.status, data, retryAfter };
+  if (response.ok) return;
+  const data = await response.json().catch(() => ({}));
+  const wait = Number(data?.retry_after) || parseInt(response.headers.get("Retry-After") ?? "", 10) || 0;
+  throw new Refused(typeof data?.error === "string" ? data.error : "", response.status, wait);
 }
 
-function LoginForm() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const nextUrl = safeNext(searchParams.get("next"));
-
+export default function LoginPage() {
   const [step, setStep] = useState<"email" | "code">("email");
   const [email, setEmail] = useState("");
   const [digits, setDigits] = useState<string[]>(emptyCode);
@@ -88,17 +77,26 @@ function LoginForm() {
 
   const locked = lockoutSeconds > 0;
 
-  /** Shared handling for a non-OK answer. */
-  const showFailure = (r: PostResult, fallback: string) => {
-    if (r.status === 429) {
-      setLockoutSeconds(r.retryAfter);
-      setError("");
+  // To the first box whenever a code can be typed again: a new code, a wrong one, or the end of a lockout.
+  // The boxes are off while a request runs, and a box that is off can't take the cursor.
+  // Before the boxes are painted: moved any later, it could overwrite a digit that was already typed.
+  useLayoutEffect(() => {
+    if (step === "code" && !submitting && !locked) otpRef.current?.focus(0);
+  }, [step, submitting, locked]);
+
+  // An already signed-in visitor never sees this page: src/proxy.ts sends them on.
+
+  const handleError = (err: unknown, fallback: string) => {
+    if (err instanceof Refused) {
+      // The lockout says it itself, with a live countdown.
+      if (err.status === 429) setLockoutSeconds(err.wait || 60);
+      setError(err.status === 429 ? "" : err.message || fallback);
       return;
     }
-    setError(typeof r.data?.error === "string" ? r.data.error : fallback);
+    setError("Network error. Please try again.");
   };
 
-  const requestCode = async (resend = false) => {
+  const requestCode = async (opts: { resend?: boolean } = {}) => {
     const trimmed = email.trim();
     if (!trimmed) {
       setError("Enter your email address.");
@@ -108,79 +106,62 @@ function LoginForm() {
       setError("Admins must use an @travingat.com email address.");
       return;
     }
-
-    if (resend && resendSeconds > 0) return;
+    if (opts.resend && resendSeconds > 0) return;
     const normalized = trimmed.toLowerCase();
-    if (!resend && resendSeconds > 0 && normalized === sentTo) {
+    if (!opts.resend && resendSeconds > 0 && normalized === sentTo) {
       // A code went to this address under a minute ago and it still works: don't send another.
       setError("");
       setNotice("");
       setStep("code");
-      setTimeout(() => otpRef.current?.focus(0), 0);
       return;
     }
     setSubmitting(true);
     setError("");
     setNotice("");
     try {
-      const r = await post("/api/admin/login/request-code", { email: trimmed });
-      if (!r.ok) {
-        showFailure(r, "Couldn't send a code. Please try again.");
-        // A failed resend still waits, so the button can't be hammered.
-        if (resend)
-          setResendSeconds(Math.max(r.retryAfter, RESEND_COOLDOWN_SECONDS));
-        return;
-      }
+      await post("/api/admin/login/request-code", { email: trimmed });
       setSentTo(normalized);
       setDigits(emptyCode());
       setStep("code");
       setResendSeconds(RESEND_COOLDOWN_SECONDS);
-      if (resend)
+      if (opts.resend)
         setNotice("A new code is on its way. Earlier codes no longer work.");
-      setTimeout(() => otpRef.current?.focus(0), 0);
-    } catch {
-      setError(
-        "Network connection failed. Please ensure the backend is running.",
-      );
+    } catch (err) {
+      handleError(err, "Couldn't send a code. Please try again.");
+      // A failed resend still waits, so the button can't be hammered.
+      if (opts.resend) {
+        setResendSeconds(Math.max(err instanceof Refused ? err.wait : 0, RESEND_COOLDOWN_SECONDS));
+      }
     } finally {
       setSubmitting(false);
     }
   };
 
   const verify = async (code: string) => {
-    if (submitting || locked) return;
+    if (submitting || lockoutSeconds > 0) return;
     if (code.length !== CODE_LENGTH) {
       setError(`Enter all ${CODE_LENGTH} digits.`);
       return;
     }
-
     setSubmitting(true);
     setError("");
     setNotice("");
     try {
-      const r = await post("/api/admin/login/verify", {
-        email: email.trim(),
-        code,
-      });
-      if (r.ok) {
-        router.push(nextUrl);
-        router.refresh();
-        return; // keep the button busy while the next page loads
-      }
-      showFailure(r, "That code didn't work. Please try again.");
-    } catch {
-      setError(
-        "Network connection failed. Please ensure the backend is running.",
-      );
+      await post("/api/admin/login/verify", { email: email.trim(), code });
+      // A full load, so nothing kept from before the sign-in is shown.
+      window.location.assign(safeNext(new URLSearchParams(window.location.search).get("next")));
+      return; // keep the button busy while the next page loads
+    } catch (err) {
+      handleError(err, "That code didn't work. Please try again.");
+      setDigits(emptyCode());
     }
-    setDigits(emptyCode());
-    setTimeout(() => otpRef.current?.focus(0), 0);
     setSubmitting(false);
   };
 
   const onEmailSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (!locked) requestCode();
+    if (lockoutSeconds > 0) return;
+    requestCode();
   };
 
   const onCodeSubmit = (e: FormEvent) => {
@@ -188,116 +169,70 @@ function LoginForm() {
     verify(digits.join(""));
   };
 
-  const codeComplete = digits.every((d) => d !== "");
+  const changeEmail = () => {
+    setStep("email");
+    setDigits(emptyCode());
+    setError("");
+    setNotice("");
+  };
 
-  const feedback = locked ? (
-    <div
-      role="alert"
-      className="rounded-lg border border-amber-500/20 bg-amber-500/8 p-3 text-[12px] text-amber-400 flex items-start gap-2.5"
-    >
-      <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-      <span>
-        Too many attempts. You can try again in{" "}
-        <strong className="font-mono text-amber-200">{lockoutSeconds}s</strong>.
-      </span>
-    </div>
-  ) : error ? (
-    <div
-      role="alert"
-      className="rounded-lg border border-red-500/20 bg-red-500/8 p-3 text-[12px] text-red-400 flex items-start gap-2"
-    >
-      <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-      <span>{error}</span>
-    </div>
-  ) : notice ? (
-    <p role="status" className="text-[12px] text-emerald-400/90">
-      {notice}
-    </p>
-  ) : null;
-
-  const submitButton = (
-    label: string,
-    busyLabel: string,
-    disabled: boolean,
-  ) => (
-    <button
+  const submit = (label: string, busyLabel: string) => (
+    <Button
       type="submit"
-      disabled={disabled}
-      className="w-full flex items-center justify-center gap-2 py-2.5 px-4 text-[13px] font-semibold rounded-lg bg-white text-zinc-950 hover:bg-zinc-100 transition-colors shadow-sm disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-    >
-      {submitting ? (
-        <>
-          <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-          <span>{busyLabel}</span>
-        </>
-      ) : (
-        <>
-          <span>{locked ? `Try again in ${lockoutSeconds}s` : label}</span>
-          {!locked && <ArrowRight className="w-3.5 h-3.5" />}
-        </>
-      )}
-    </button>
+      size="lg"
+      fullWidth
+      label={submitting ? busyLabel : locked ? `Try again in ${lockoutSeconds}s` : label}
+      iconStart={submitting ? <Spinner size={16} /> : undefined}
+      disabled={submitting || locked}
+    />
+  );
+  const lockout = locked && (
+    <div role="alert">
+      <Text variant="text-sm" color="color-warning-400">
+        Too many attempts. You can try again in {lockoutSeconds}s.
+      </Text>
+    </div>
   );
 
   return (
-    <div className="w-full max-w-95 space-y-6">
-      {/* Brand */}
-      <div className="flex flex-col items-center gap-4 text-center">
-        <div className="w-11 h-11 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center shadow-lg">
-          <BrandLogo size={22} className="text-white" />
+    <main className={`ds ${styles.page}`}>
+      <div className={styles.column}>
+        <div className={styles.intro}>
+          <Logo kind="wordmark" height={28} />
+          <Text as="h1" variant="h6">
+            {step === "email" ? "Sign in to devportal" : "Check your email"}
+          </Text>
+          {step === "code" && (
+            <Text variant="text-sm" color="color-white-400">
+              If{" "}
+              <span className={styles.email}>{email.trim()}</span> has admin access, a {CODE_LENGTH}-digit code is on
+              its way. It expires in 10 minutes.
+            </Text>
+          )}
         </div>
-        <div>
-          <h1 className="text-[20px] font-bold tracking-tight text-white">
-            Developer Portal
-          </h1>
-          <p className="text-[12px] text-white/50 mt-1">
-            Travingat internal infrastructure dashboard
-          </p>
-        </div>
-      </div>
 
-      {/* Card */}
-      <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/40 backdrop-blur-sm p-6 shadow-2xl space-y-5">
         {step === "email" ? (
-          <form onSubmit={onEmailSubmit} className="space-y-4" noValidate>
-            <div className="space-y-1.5">
-              <div className="relative">
-                <input
-                  id="admin-email"
-                  type="email"
-                  inputMode="email"
-                  autoComplete="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  // Blank, not empty: :placeholder-shown tells the label whether the field is empty.
-                  placeholder=" "
-                  disabled={submitting || locked}
-                  className="peer h-12 w-full pl-4 pr-10 text-[13px] bg-transparent border border-zinc-800 rounded-lg text-white outline-none hover:border-zinc-700 focus:border-zinc-500 transition-colors disabled:opacity-50"
-                  autoFocus
-                />
-                {/* Floating label: inside the box when empty, on the top border when focused or filled. */}
-                <label
-                  htmlFor="admin-email"
-                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 px-1 text-[13px] text-white/40 bg-[#121213] transition-all duration-150 peer-focus:top-0 peer-focus:text-[11px] peer-focus:text-white/80 peer-[:not(:placeholder-shown)]:top-0 peer-[:not(:placeholder-shown)]:text-[11px] peer-disabled:opacity-50"
-                >
-                  Admin email
-                </label>
-                <Mail className="absolute right-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-white/30" />
-              </div>
-            </div>
-            {feedback}
-            {submitButton("Send code", "Sending...", submitting || locked)}
+          <form onSubmit={onEmailSubmit} className={styles.form} noValidate>
+            <TextField
+              label="Admin email"
+              type="email"
+              inputMode="email"
+              autoComplete="email"
+              placeholder="you@travingat.com"
+              value={email}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                setError("");
+              }}
+              error={error || undefined}
+              disabled={submitting || locked}
+              autoFocus
+            />
+            {lockout}
+            {submit("Send code", "Sending…")}
           </form>
         ) : (
-          <form onSubmit={onCodeSubmit} className="space-y-4">
-            <p className="text-[12px] text-white/50 leading-relaxed">
-              If{" "}
-              <span className="text-white/80 font-medium break-all">
-                {email.trim()}
-              </span>{" "}
-              has admin access, a {CODE_LENGTH}-digit code is on its way. It
-              expires in 10 minutes.
-            </p>
+          <form onSubmit={onCodeSubmit} className={styles.form}>
             <OtpInput
               ref={otpRef}
               value={digits}
@@ -310,64 +245,34 @@ function LoginForm() {
               invalid={!!error}
               autoFocus
             />
-            {feedback}
-            {submitButton(
-              "Sign in",
-              "Verifying...",
-              submitting || locked || !codeComplete,
+            {error && (
+              <div role="alert">
+                <Text variant="text-sm" color="color-danger-300">
+                  {error}
+                </Text>
+              </div>
             )}
-            <div className="flex items-center justify-between text-[12px]">
-              <button
-                type="button"
-                onClick={() => {
-                  setStep("email");
-                  setDigits(emptyCode());
-                  setError("");
-                  setNotice("");
-                }}
-                disabled={submitting}
-                className="text-white/45 hover:text-white transition-colors disabled:opacity-50 cursor-pointer"
-              >
-                Use a different email
-              </button>
-              <button
-                type="button"
-                onClick={() => requestCode(true)}
+            {notice && (
+              <div role="status">
+                <Text variant="text-sm" color="color-white-300">
+                  {notice}
+                </Text>
+              </div>
+            )}
+            {lockout}
+            {submit("Sign in", "Checking…")}
+            <div className={styles.other}>
+              <TextLink label="Use a different email" tone="soft" onPress={changeEmail} disabled={submitting} />
+              <TextLink
+                label={resendSeconds > 0 ? `Resend code in ${resendSeconds}s` : "Resend code"}
+                tone="plain"
+                onPress={() => requestCode({ resend: true })}
                 disabled={submitting || locked || resendSeconds > 0}
-                className="text-white/70 hover:text-white transition-colors disabled:text-white/30 disabled:cursor-not-allowed cursor-pointer"
-              >
-                {resendSeconds > 0
-                  ? `Resend code in ${resendSeconds}s`
-                  : "Resend code"}
-              </button>
+              />
             </div>
           </form>
         )}
       </div>
-    </div>
-  );
-}
-
-export default function LoginPage() {
-  return (
-    <div className="flex-1 w-full min-h-screen bg-[#0e0e0e] flex items-center justify-center p-6">
-      {/* Subtle radial gradient */}
-      <div
-        className="pointer-events-none fixed inset-0 opacity-30"
-        style={{
-          background:
-            "radial-gradient(ellipse 60% 50% at 50% 0%, rgba(90,69,249,0.12) 0%, transparent 70%)",
-        }}
-      />
-      <Suspense
-        fallback={
-          <div className="text-white/30 text-[13px] animate-pulse">
-            Loading...
-          </div>
-        }
-      >
-        <LoginForm />
-      </Suspense>
-    </div>
+    </main>
   );
 }

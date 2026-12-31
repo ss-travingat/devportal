@@ -6,7 +6,20 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const REBUILT = ["src/components/ui", "src/app/ui-parts"];
+const REBUILT = [
+  "src/components/ui",
+  "src/components/shell",
+  "src/app/ui-parts",
+  "src/app/login",
+  "src/app/page.tsx",
+  "src/app/HomeView.tsx",
+  "src/app/useHome.ts",
+  "src/app/home.module.css",
+  "src/app/not-found.tsx",
+  "src/app/error.tsx",
+  "src/app/global-error.tsx",
+  "src/app/global-error.module.css",
+];
 
 const RULES: [string, RegExp][] = [
   ["a typed colour (use a theme variable)", /#[0-9a-f]{3,8}\b(?!["'`]?\s*\))|\b(?:rgba?|hsla?)\(/i],
@@ -16,7 +29,7 @@ const RULES: [string, RegExp][] = [
   ],
   ["an emoji or a symbol used as an icon", /\p{Extended_Pictographic}|[←-⇿✀-➿■-◿×]/u],
   ["a browser pop-up (use ConfirmDialog or a toast)", /(?<![\w.])(?:window\.)?(?:alert|confirm|prompt)\(/],
-  ["an old part (use @/components/ui or @/design-system)", /@\/components\/(?!ui\b)(?:PageHeader|OtpInput|MarkdownViewer|MermaidBlock|TagInput)\b/],
+  ["an old part (use @/components/ui or @/design-system)", /@\/components\/(?!ui\b)(?:MarkdownViewer|MermaidBlock|TagInput)\b/],
 ];
 
 const root = join(import.meta.dirname, "../..");

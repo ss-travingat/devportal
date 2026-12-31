@@ -451,7 +451,7 @@ export default function MediaPortalView({ initialUploads = [] }: MediaPortalView
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2.5">
             <Sliders className="w-6 h-6 text-zinc-300" />
-            <span>Media Engine Image Optimizer</span>
+            <span>Asset uploads</span>
           </h1>
           <p className="text-xs text-zinc-400 mt-1 max-w-2xl leading-relaxed">
             Upload images directly to permanent Cloudflare R2 storage (<strong>{mediaEnv === 'dev' ? 'travingat-dev' : 'travingat-assets'}</strong> bucket, <strong>assets/</strong> folder). Instant public CDN URLs are immediately ready to use anywhere. Optional PyVips AVIF compression available.
