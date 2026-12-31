@@ -1,6 +1,6 @@
 # Devportal revamp: audit, plan and implementation plan
 
-1 January 2027. **Status:** Phases 0 to 3 are built. Phases 4 to 7 have not started.
+1 January 2027. **Status:** Phases 0 to 4 are built. Phases 5 to 7 have not started.
 
 **Goal:** rebuild every devportal screen with the Travingat design system, fix the UX, and remove the AI-generated look, as we did in admin. What the team can do, the page addresses and the API calls stay the same.
 
@@ -196,8 +196,8 @@ No current page changed: 57 pictures of every page at three sizes are identical 
 
 ## Phase 4: Services
 
-- [ ] Totals, table, filters and phone layout
-- [ ] Details side panel, add and edit form, delete dialog
+- [x] Totals, table, filters and phone layout
+- [x] Details side panel, add and edit form, delete dialog. Closing a changed form asks first
 
 ## Phase 5: Media engine
 

@@ -141,11 +141,29 @@ const ORPHANS = {
   scannedAt: ago(30),
   minAgeHours: 24,
 };
+const LIVE = {
+  amount: "3.42",
+  currency: "USD",
+  periodStart: "2026-12-14",
+  fetchedAt: ago(45),
+  error: "",
+  services: [
+    { family: "Errors", name: "Errors", unit: "events", quantity: 61_204.5, cost: "3.42" },
+    { family: "Replays", name: "Replays", unit: "replays", quantity: 48, cost: "0.00" },
+  ],
+};
 const SERVICES = [
   service("s1", "Cloudflare", "CDN, storage and access", "25.00", "Active", "Infrastructure"),
   service("s2", "Contabo", "Servers", "48.50", "Active", "Infrastructure"),
   service("s3", "Vercel", "Devportal hosting", "0.00", "Active", "Hosting"),
-  service("s4", "Sentry", "Error tracking", "26.00", "Trial", "Monitoring"),
+  {
+    ...service("s4", "Sentry", "Error tracking", "26.00", "Trial", "Monitoring"),
+    liveCost: LIVE,
+    products: [{ name: "Errors", purpose: "Crashes in the app" }, { name: "Uptime", purpose: "" }],
+    vendorUrl: "https://sentry.io",
+    ownerEmail: "asha@travingat.com",
+    notes: "Two projects: app and backend.",
+  },
   service("s5", "Framer", "Marketing site", "30.00", "Paused", "Website"),
 ];
 
@@ -153,7 +171,7 @@ const BIN_PAGE = 20;
 /** Any cookie value but this one is a signed-in admin. The code that signs in is 123456. */
 export const REFUSED_SESSION = "expired";
 let state;
-const reset = () => (state = { down: false, calls: [], bin: list(21, binned) });
+const reset = () => (state = { down: false, calls: [], bin: list(21, binned), services: SERVICES });
 reset();
 
 const page = (results, count = results.length * 8) => ({ count, next: null, previous: null, results });
@@ -167,7 +185,7 @@ function read(path, query) {
   if (path.includes("benchmarks")) return BENCHMARKS;
   if (path.includes("/media/queue")) return page(list(12, job));
   if (path.includes("orphans")) return ORPHANS;
-  if (path.includes("service-payments")) return SERVICES;
+  if (path.includes("service-payments")) return state.services;
   if (path.includes("uploads")) return { total: 4, uploads: list(4, upload) };
   const one = path.match(/^\/api\/media\/m(\d+)/);
   if (one) return asset(Number(one[1]));
@@ -175,7 +193,19 @@ function read(path, query) {
   return {};
 }
 
-function change(method, path) {
+function change(method, path, body) {
+  if (path.includes("service-payments")) {
+    const id = path.match(/service-payments\/(\w+)/)?.[1];
+    if (method === "DELETE") {
+      state.services = state.services.filter((one) => one.id !== id);
+      return null;
+    }
+    const subscription = { ...state.services.find((one) => one.id === id), ...JSON.parse(body), id: id ?? "s9" };
+    // The backend knows a rule the page doesn't.
+    if (subscription.vendor === "Refused") return { errors: { vendor: "There is a service with this name already." } };
+    state.services = id ? state.services.map((one) => (one.id === id ? subscription : one)) : [subscription, ...state.services];
+    return { subscription };
+  }
   if (path.includes("empty_recycle")) {
     const count = state.bin.length;
     state.bin = [];
@@ -219,8 +249,8 @@ const server = http.createServer((request, response) => {
     if (state.down) return request.socket.destroy();
     if (request.method === "GET") return send(read(path, query));
     state.calls.push(`${request.method} ${path}`);
-    const answer = change(request.method, path);
-    return send(answer, answer === null ? 204 : 200);
+    const answer = change(request.method, path, body);
+    return send(answer, answer === null ? 204 : answer.errors ? 400 : 200);
   });
 });
 server.listen(PORT, "127.0.0.1");

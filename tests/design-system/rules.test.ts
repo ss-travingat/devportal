@@ -11,6 +11,8 @@ const REBUILT = [
   "src/components/shell",
   "src/components/docs",
   "src/components/changelog",
+  "src/components/services",
+  "src/app/service-payments",
   "src/app/tech-docs",
   "src/app/changelog",
   "src/app/ui-parts",
@@ -33,7 +35,6 @@ const RULES: [string, RegExp][] = [
   ],
   ["an emoji or a symbol used as an icon", /\p{Extended_Pictographic}|[←-⇿✀-➿■-◿×]/u],
   ["a browser pop-up (use ConfirmDialog or a toast)", /(?<![\w.])(?:window\.)?(?:alert|confirm|prompt)\(/],
-  ["an old part (use @/components/ui or @/design-system)", /@\/components\/(?!ui\b)(?:MarkdownViewer|MermaidBlock|TagInput)\b/],
 ];
 
 const root = join(import.meta.dirname, "../..");

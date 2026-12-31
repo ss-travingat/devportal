@@ -48,7 +48,7 @@ Custom cookie-based session, not NextAuth/JWT-in-this-app. `src/proxy.ts` (Next.
 ### State management & data fetching
 
 - Server-ish data (media engine stats, queue, assets, subscriptions) is fetched through the Next.js API routes above; `@tanstack/react-query` (wired up in `src/components/Providers.tsx`, a client component wrapping the app in `layout.tsx`) is used for client-side caching/refetching of that data.
-- Subscriptions (`/service-payments`) are **not** persisted on the backend — `src/lib/storage.ts` persists them to `localStorage` client-side only (`devportal_service_payments_v2` key), despite there also being `src/app/api/subscriptions/**` routes; check which is actually wired up before assuming one or the other is the source of truth for a given feature.
+- Services (`/service-payments`, `components/services/`) are saved in the backend through `src/app/api/subscriptions/**`. Only which groups are closed is kept in the browser. `?service=<id>` opens one.
 - `src/types/` holds the shared TypeScript types (`subscription.ts`, `media.ts`, `docs.ts`) used across components, routes, and lib code.
 
 ### Key directories under `src/`
@@ -72,7 +72,7 @@ The app is being rebuilt with the Travingat design system, phase by phase (`docs
 
 ### Relation to other repos
 
-Sibling repo `../backend` is a Django project (apps: `core`, `users`, `admins`, `profiles`, `waitlist`, `media_engine`, `devportal`, `system`) that owns the actual data and business logic (accounts, profiles and Explorer Cards, media processing pipeline, waitlist). This devportal app is purely an internal admin/ops client for it — treat Django as the source of truth and this repo's API routes as a proxy/auth layer, not a separate data layer (aside from the docs and the localStorage-only subscriptions noted above).
+Sibling repo `../backend` is a Django project (apps: `core`, `users`, `admins`, `profiles`, `waitlist`, `media_engine`, `devportal`, `system`) that owns the actual data and business logic (accounts, profiles and Explorer Cards, media processing pipeline, waitlist). This devportal app is purely an internal admin/ops client for it — treat Django as the source of truth and this repo's API routes as a proxy/auth layer, not a separate data layer (aside from the docs).
 
 ## Notes
 

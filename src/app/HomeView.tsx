@@ -44,7 +44,7 @@ export function HomeView({ release }: { release?: LatestRelease }) {
             {renewals?.map(({ id, vendor, amount, currency, date, daysLeft, renews }) => (
               <Row
                 key={id}
-                href="/service-payments"
+                href={`/service-payments?service=${encodeURIComponent(id)}`}
                 icon={CreditCard}
                 title={vendor}
                 what={`${renews ? "Renews" : "Ends"} ${inDays(daysLeft)}, on ${day(date)}`}

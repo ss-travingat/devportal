@@ -31,7 +31,7 @@ test("Media Engine, Home and Services say it when they open", async ({ signedIn:
 
   await page.goto("/service-payments");
   await expect(page.getByText("couldn't be loaded")).toBeVisible();
-  await expect(page.getByText("No services found")).toHaveCount(0);
+  await expect(page.getByText(/No services|0 services/)).toHaveCount(0);
   await backend.up();
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.locator("table").getByText("Cloudflare")).toBeVisible();
