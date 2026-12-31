@@ -2,9 +2,13 @@
 
 Travingat's internal developer portal at `devportal.travingat.com`:
 
-- **Media Engine** dashboards (`/media-engine`) and the Media Portal sandbox (`/media-portal`)
-- **Service payments** tracking (`/service-payments`)
-- **Tech Docs** (`/tech-docs`): architecture, data model, Media Engine, product flows, and the Runbook for outages, database restores and server moves. Sources are in [`src/docs/`](src/docs).
+- **Media engine** (`/media-engine`): the queue, the media library, the recycle bin and storage cleanup
+- **Asset uploads** (`/media-portal`): pictures for our sites and emails, each with a public address that stays the same
+- **Photo moderation** (`/media-moderation`): where the automatic photo check stands, and its report
+- **Services** (`/service-payments`): what we pay for, renewals and spend
+- **Framer components** (`/framer-components`): try and download the code components of the Framer site
+- **Changelog** (`/changelog`): what each release changed
+- **Tech docs** (`/tech-docs`): architecture, data model, Media Engine, product flows, and the Runbook for outages, database restores and server moves. Sources are in [`src/docs/`](src/docs).
 
 It is a thin Next.js client over the Django backend (`travingat-backend`), which owns all data.
 
@@ -19,8 +23,13 @@ Set `BACKEND_URL` (default `http://127.0.0.1:8000`) and, for server-to-server ca
 
 ```bash
 bun run lint
+bun run typecheck
+bun run test         # unit tests
+bun run test:e2e     # browser tests; stop `bun dev` first
 bun run build
 ```
+
+Every screen uses the Travingat design system: `src/design-system/` is an unchanged copy, `src/components/ui/` has devportal's own parts, and `/ui-parts` shows them all under `bun dev`. The rules are in [`CLAUDE.md`](CLAUDE.md#styling).
 
 ## Deploy
 
@@ -40,4 +49,4 @@ updatedAt: YYYY-MM-DD
 ---
 ```
 
-Mermaid diagrams go in ```` ```mermaid ```` blocks. In flowchart labels, use `\n` for line breaks. Headings have no anchor ids, so link to pages, not sections.
+Mermaid diagrams go in ```` ```mermaid ```` blocks. In flowchart labels, use `\n` for line breaks. Headings have ids, so a link can go to a section: "9. Reports and appeals" is `#9-reports-and-appeals`. A unit test fails when a link between documents goes nowhere.

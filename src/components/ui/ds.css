@@ -1,6 +1,6 @@
 /*
- * Put className="ds" on the outermost element of every rebuilt screen. It switches on the design system's theme for what
- * is inside, so pages that are not rebuilt yet keep their own look.
+ * Put className="ds" on the outermost element of every screen. It switches on the design system's theme for what is
+ * inside. The Framer previews are drawn outside it, so they look as they do on Framer.
  */
 .ds {
   /* The design system has no fixed-width font. Only for code, commit numbers and file IDs. */

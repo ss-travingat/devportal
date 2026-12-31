@@ -3,12 +3,12 @@ title: Media Engine — Processing Pipeline
 description: How every photo uploaded to Travingat becomes a small, web-ready AVIF with a thumbnail and blurhash — ingestion paths, data model, encoding settings, where it runs, queues, scheduled scans, job status and recovery.
 category: Architecture
 author: Travingat Engineering
-updatedAt: 2026-12-23
+updatedAt: 2027-01-01
 ---
 
 # Media Engine — Processing Pipeline
 
-The Media Engine turns uploaded media into compact, web-ready files. Photos become AVIF with a 720px thumbnail and a blurhash placeholder. Job progress is shown on the devportal **Media Engine** dashboard (`/media-engine`), which refreshes every few seconds, and the **Media Portal** (`/media-portal`) is a sandbox for testing the pipeline.
+The Media Engine turns uploaded media into compact, web-ready files. Photos become AVIF with a 720px thumbnail and a blurhash placeholder. Job progress is shown on devportal's **Media engine** page (`/media-engine`), which refreshes every few seconds. **Asset uploads** (`/media-portal`) stores pictures for our own sites and emails.
 
 > **Video:** the backend can encode video (AV1 + Opus, WebM), but creators can only upload images today, and the `videos` worker (`travingat-media-video`) is defined but not started. Start it before video is switched on.
 
@@ -19,7 +19,7 @@ The Media Engine turns uploaded media into compact, web-ready files. Photos beco
 | Backend app     | Role                                            | Key files                                                                                                                                |
 | :-------------- | :---------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------- |
 | `media_engine/` | The production pipeline                         | `models.py`, `tasks.py`, `views.py`, `consumers.py`, `services/image_processor.py`, `services/video_processor.py`, `services/storage.py` |
-| `devportal/`    | The Media Portal sandbox and storage accounting | `models.py` (`DevportalImageUpload`, `UserStorage`, `ServiceSubscription`), `views.py`, `tasks.py`, `services.py`                        |
+| `devportal/`    | Asset uploads and storage accounting | `models.py` (`DevportalImageUpload`, `UserStorage`, `ServiceSubscription`), `views.py`, `tasks.py`, `services.py`                        |
 
 Queue routing (`CELERY_TASK_ROUTES`) and the schedule (`CELERY_BEAT_SCHEDULE`) are in `core/settings.py`; the Celery app is `core/celery.py`.
 
@@ -68,7 +68,7 @@ flowchart LR
 
 The dev server (see [Servers & Network](/tech-docs/Servers-and-Network#12-dev-server)) runs the same pipeline on a small scale: one worker, `worker-media-dev`, takes the `images`, `images-bulk`, `thumbnails` and `videos` queues (2 slots, 1.5 CPU, 2 GB). Files go to the R2 bucket `travingat-dev`, never to `travingat`.
 
-**Production / Dev switch in devportal.** The Media Engine, Media Portal and asset detail pages have a switch at the top. Set to **Dev**, a yellow banner shows and these pages read and change the dev server's media instead of production's: the dashboard, queue, recycle bin, scans, benchmarks, test upload, orphaned profile photos and the Media Portal sandbox.
+**Production / Dev switch in devportal.** The Media engine, Asset uploads and file pages have a switch at the top. A line under it always names the server in use. Set to **Dev**, these pages read and change the dev server's media instead of production's: the queue, library, recycle bin, scans, speed test, test upload, storage cleanup and asset uploads. Every question before a delete names the server too.
 
 ```mermaid
 flowchart LR
@@ -102,7 +102,7 @@ flowchart TD
         B2 --> B3["MediaAsset created"] --> B4["process_remote_media_task"]
         B4 --> B5["Download, encode,\nupload .avif, remove original"]
     end
-    subgraph P3["3. Media Portal sandbox"]
+    subgraph P3["3. Asset uploads"]
         C1["Presigned PUT to\ntravingat-assets"] --> C2["Browser uploads to R2"] --> C3["Process request"] --> C4["DevportalImageUpload"]
     end
     A2 --> Q["Celery queues"]
@@ -112,7 +112,7 @@ flowchart TD
 
 - **Remote optimisation** is the main path for creators. Photos for profiles, country folders, collections and Explorer Cards are uploaded straight from the browser to R2. The upload screens then call `POST /api/media-engine/optimize`, and submitting an Explorer Card queues its two photos. The 2-hourly scan catches anything missed. The optimised file replaces the original.
 - **Direct upload** is used by internal tooling that posts a file to the API.
-- **The Media Portal** is a separate presign-and-process flow, so the pipeline can be tested without touching production media.
+- **Asset uploads** is a separate presign-and-process flow with its own bucket, so it never touches members' media. To test the pipeline itself, use the test upload on the Media engine page with the switch on Dev.
 
 ---
 
@@ -250,7 +250,7 @@ sequenceDiagram
 | `images-bulk` | Backfill: the 2-hourly unoptimised scan, the nightly thumbnail scan, admin's "retry all", so a rescan never delays a new upload                                                     | `travingat-media-image-bulk` (4 processes, 1 CPU, low priority) | media  |
 | `thumbnails`  | Thumbnail generation                                                                                                                                                                | `travingat-media-thumbnail` (2 processes)                       | media  |
 | `videos`      | Video processing                                                                                                                                                                    | `travingat-media-video`, **not started**                        | media  |
-| `maintenance` | Raw cleanup, scans, restore, stuck-job requeue, database backup, storage reconciliation, sandbox cleanup                                                                            | `travingat-celery-maintenance` (2 processes)                    | main   |
+| `maintenance` | Raw cleanup, scans, restore, stuck-job requeue, database backup, storage reconciliation, asset upload cleanup                                                                            | `travingat-celery-maintenance` (2 processes)                    | main   |
 | `email`       | Sign-in codes (OTP and admin), review emails, "profile submitted", the waitlist confirmation and "Explorer Card is ready", kept apart so a long maintenance job never delays a code | `travingat-celery-email` (2 processes)                          | main   |
 
 Main still has `travingat-celery-image` (reads `images` and `images-bulk`) and `travingat-celery-thumbnail`, at 0 copies while `MEDIA_SERVER=remote`.
@@ -287,8 +287,8 @@ sequenceDiagram
 
 - **Statuses:** an asset goes `UPLOADING → PROCESSING → DONE | ERROR`; a job goes `PENDING → PROCESSING → SUCCESS | FAILURE | RETRYING`, with an attempt count and a log per job.
 - **Idempotent:** a job checks for an existing variant first, so re-running it never processes the same file twice.
-- **Stale jobs:** jobs stuck in `PROCESSING` for over 30 minutes can be reconciled from the dashboard. They're marked done if the output exists, otherwise failed with a reason.
-- **Dashboard refresh:** the devportal dashboard polls the API. In **Live** mode (the default) the stats refresh every 5 s and the queue every 3 s while jobs are processing (6 s otherwise). **Normal** is every 15 s, and **Off** stops refreshing.
+- **Stale jobs:** jobs stuck in `PROCESSING` for over 30 minutes can be fixed with **Fix stuck jobs** in the queue's menu. They're marked done if the output exists, otherwise failed with a reason.
+- **Live updates:** the Media engine page polls the API. With **Live updates** on (the default) the numbers refresh every 5 s and the queue every 3 s while jobs are processing (6 s otherwise). Turned off, nothing refreshes by itself.
 - **WebSocket (unused):** the backend also broadcasts every `MediaJob` and `JobLog` save to the `media_jobs_updates` Channels group, served at `wss://api.travingat.com/ws/media-jobs/` (internal network or a signed admin session only). No app connects to it today: devportal polls instead. Each broadcast goes through Redis, including the ones from the media server.
 
 ---
@@ -301,7 +301,7 @@ sequenceDiagram
 | Unoptimised media scan | every 2 hours   | Queues any profile, collection or card photo that isn't AVIF yet                                                                                                                                                                                                                              |
 | Missing thumbnail scan | nightly, 04:00  | Queues 720px thumbnails for optimised images that lack one. Pages don't wait for it: when a photo's thumbnail is missing, the page shows the full photo and calls `POST /api/request-thumbnail`, which queues that one thumbnail at once (photos in use only, at most once an hour per photo) |
 | Storage reconciliation | nightly, 03:00  | Compares per-user storage counters with R2 (dry run)                                                                                                                                                                                                                                          |
-| Sandbox cleanup        | every 5 minutes | Purges legacy Media Portal uploads that still have an expiry; current sandbox uploads are kept permanently                                                                                                                                                                                    |
+| Asset upload cleanup   | every 5 minutes | Purges old asset uploads that still have an expiry; current ones are kept permanently                                                                                                                                                                                                         |
 | Orphan scan            | nightly, 05:00  | Refreshes the cached R2 orphan list (report only)                                                                                                                                                                                                                                             |
 | Database backup        | hourly          | See [Architecture](/tech-docs/Techstack)                                                                                                                                                                                                                                                      |
 
@@ -322,7 +322,7 @@ flowchart LR
 - **A deleted account** is the exception: `services/account_photos.py` lists every photo its account, card, profiles and uploads name, before the rows go. After the commit, `delete_account_photos_task` deletes the public files, thumbnails and Cloudflare's copies, except photos something else still shows or a report is holding. The list waits in an `ACCOUNT_PHOTOS_DELETED` row of `media_engine_usageevent`, so the nightly sweep finishes a task that was lost.
 - **Storage counters:** `devportal_userstorage` keeps per-user byte counts. They're updated on delete, restore and successful processing, and reconciled nightly.
 
-> **Orphan cleanup:** the orphan scanner (Profiles → Orphans in admin, and the devportal Orphans tab) lists R2 objects that no profile, card or user references. Its delete **permanently** removes them from R2, so check the list first. Photos of soft-deleted profiles and users count as referenced. Files younger than 24 hours are never listed, and the delete re-checks every key against the database, skipping any that became referenced since the scan. Each delete run records who ran it (the signed-in admin's email, or "service token" when devportal called without an admin session), their IP and every key it deleted, in one `ORPHAN_CLEANUP_RUN` row of `media_engine_usageevent`, and logs a WARNING line naming the admin (since 2026-12-14; the cleanup of 2026-12-08 left no record of who ran it). The **Scan** button queues the scan on the maintenance worker and waits for the result; the list otherwise comes from the nightly scan (cached for 24 hours).
+> **Orphan cleanup:** the orphan scanner (Profiles → Orphans in admin, and **Storage cleanup** on devportal's Media engine page) lists R2 objects that no profile, card or user references. Its delete **permanently** removes them from R2, so check the list first. Photos of soft-deleted profiles and users count as referenced. Files younger than 24 hours are never listed, and the delete re-checks every key against the database, skipping any that became referenced since the scan. Each delete run records who ran it (the signed-in admin's email, or "service token" when devportal called without an admin session), their IP and every key it deleted, in one `ORPHAN_CLEANUP_RUN` row of `media_engine_usageevent`, and logs a WARNING line naming the admin (since 2026-12-14; the cleanup of 2026-12-08 left no record of who ran it). The **Scan** button queues the scan on the maintenance worker and waits for the result; the list otherwise comes from the nightly scan (cached for 24 hours).
 
 ---
 

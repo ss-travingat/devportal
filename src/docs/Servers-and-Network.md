@@ -3,7 +3,7 @@ title: Servers & Network
 description: The three production servers, the dev server and Vercel, how Cloudflare and WireGuard join them, the firewalls, where the Media Engine runs, monitoring, deploys, and what breaks when one piece is down.
 category: Architecture
 author: Travingat Engineering
-updatedAt: 2026-12-24
+updatedAt: 2027-01-01
 ---
 
 # Servers & Network
@@ -87,7 +87,7 @@ Cloudflare does seven jobs for us:
 | **Tunnels**    | Three of them: main's serves `api.` and `app.`, the load-test server's serves `admin.`, `grafana.` and `status.`, the dev server's serves `dev.`, `dev-api.` and `dev-admin.`                                                                                                                                           |
 | **Access**     | Zero Trust login (one-time PIN, policy `Travingat team`, every 24 hours) in front of `admin.` and `devportal.`, with a bypass for `admin.travingat.com/api/health`. `app.` and `api.` are public                                                           |
 | **Worker**     | On `travingat.com`: Framer's own pages go to Framer; any other path (a username) redirects to `app.travingat.com/<username>`                                                                                                                               |
-| **R2 + CDN**   | Buckets `travingat` (photos, public at `cdn.travingat.com`), `travingat-assets` (Media Portal sandbox) and `travingat-db-backups` (private). No bandwidth fees                                                                                             |
+| **R2 + CDN**   | Buckets `travingat` (photos, public at `cdn.travingat.com`), `travingat-assets` (devportal's Asset uploads) and `travingat-db-backups` (private). No bandwidth fees                                                                                             |
 | **Protection** | DDoS and bot filtering, WebSockets passed through on `api.` (the Media Engine socket, unused today), Turnstile on the waitlist and sign-in code forms. Default script User-Agents such as `Python-urllib` get 403, so our own server-to-server calls send a custom one |
 
 ### Which hostname goes where
@@ -586,7 +586,7 @@ flowchart LR
 
 **Deploys.** A push to `main` in backend, landing or admin deploys that app here (see [section 9](#9-deploys)). By hand, from a Mac with the repos side by side: `backend/deploy/dev/push-code.sh`, then on the server `cd /root/travingat/dev-stack && ./deploy-dev.sh backend` (or `landing`, `admin`; no argument rebuilds everything).
 
-**Devportal's Production / Dev switch.** The Media Engine and Media Portal pages have a switch at the top. Set to **Dev**, devportal sends only the media calls (`/api/media`, `/api/internal/devportal/media`, `/api/profiles/orphans`, `/api/upload/presign`) to `dev-api.travingat.com`, signed with the dev service token (`DEV_DEVPORTAL_API_TOKEN` in Vercel). Your production sign-in is checked first and is never sent to dev. Sign-in, Service Payments and everything else always use production. Details: [Media Engine](/tech-docs/Media-Engine).
+**Devportal's Production / Dev switch.** The Media engine and Asset uploads pages have a switch at the top. Set to **Dev**, devportal sends only the media calls (`/api/media`, `/api/internal/devportal/media`, `/api/profiles/orphans`, `/api/upload/presign`) to `dev-api.travingat.com`, signed with the dev service token (`DEV_DEVPORTAL_API_TOKEN` in Vercel). Your production sign-in is checked first and is never sent to dev. Sign-in, Service Payments and everything else always use production. Details: [Media Engine](/tech-docs/Media-Engine).
 
 The **Framer component previews** (Waitlist bars, Get Featured) have the same switch. They call the app straight from the browser, so on **Dev** they talk to `dev.travingat.com` and sign-ups, applications and emails go to the dev database. On **Production** anything submitted there is real.
 

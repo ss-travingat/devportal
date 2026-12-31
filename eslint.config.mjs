@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Copies that are changed and checked where they come from: the design system, and the Framer form.
+    "src/design-system/**",
+    "src/components/framer/getfeaturedMono.tsx",
   ]),
 ]);
 

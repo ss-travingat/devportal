@@ -1,7 +1,7 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { backendFetch } from '@/lib/backend-client';
 
-export async function GET(request: NextRequest) {
+export async function GET() {
   try {
     const res = await backendFetch('/api/media/benchmarks');
     if (!res.ok) {

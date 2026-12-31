@@ -1,7 +1,7 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { backendFetch } from '@/lib/backend-client';
 
-export async function POST(request: NextRequest) {
+export async function POST() {
   try {
     const res = await backendFetch('/api/media/queue/reconcile-stale', {
       method: 'POST',

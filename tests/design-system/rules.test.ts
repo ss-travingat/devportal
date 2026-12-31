@@ -1,12 +1,12 @@
 /**
- * The rules every rebuilt screen follows (docs/design-system-revamp.md): theme colours only, no emojis or text symbols
- * as icons, no browser pop-ups. Add a folder or file here when it is rebuilt.
+ * The rules every screen follows (docs/design-system-revamp.md): theme colours only, no emojis or text symbols
+ * as icons, no browser pop-ups. Add new folders here.
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const REBUILT = [
+const SCREENS = [
   "src/components/ui",
   "src/components/shell",
   "src/components/docs",
@@ -27,6 +27,8 @@ const REBUILT = [
   "src/app/changelog",
   "src/app/ui-parts",
   "src/app/login",
+  "src/app/layout.tsx",
+  "src/app/globals.css",
   "src/app/page.tsx",
   "src/app/HomeView.tsx",
   "src/app/useHome.ts",
@@ -48,7 +50,7 @@ const RULES: [string, RegExp][] = [
 ];
 
 const root = join(import.meta.dirname, "../..");
-const files = REBUILT.flatMap((path) =>
+const files = SCREENS.flatMap((path) =>
   statSync(join(root, path)).isFile()
     ? [path]
     : readdirSync(join(root, path), { recursive: true })
@@ -56,7 +58,7 @@ const files = REBUILT.flatMap((path) =>
         .filter((file) => /\.(tsx?|css)$/.test(file)),
 );
 
-describe("rebuilt screens", () => {
+describe("every screen", () => {
   it.each(files)("%s follows the rules", (file) => {
     const problems = readFileSync(join(root, file), "utf8")
       .split("\n")

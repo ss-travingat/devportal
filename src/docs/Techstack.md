@@ -3,7 +3,7 @@ title: Architecture — Production Infrastructure
 description: How Travingat runs in production — services and domains, the Contabo host and its containers, the database and backups, storage buckets, background jobs, and security settings.
 category: Architecture
 author: Travingat Engineering
-updatedAt: 2026-12-24
+updatedAt: 2027-01-01
 ---
 
 # Architecture — Production Infrastructure
@@ -162,7 +162,7 @@ flowchart LR
 | Bucket                 | Contents                                                                                               | Access                                                                                      |
 | :--------------------- | :----------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------ |
 | `travingat`            | All production photos: avatars, covers, country and collection photos, card photos, optimised variants | Public through `cdn.travingat.com`                                                          |
-| `travingat-assets`     | Uploads made in the devportal Media Portal sandbox                                                     | Kept permanently; the 5-minute cleanup only purges legacy uploads that still have an expiry |
+| `travingat-assets`     | Pictures uploaded in devportal's Asset uploads                                                         | Kept permanently; the 5-minute cleanup only purges legacy uploads that still have an expiry |
 | `travingat-db-backups` | Database snapshots                                                                                     | Private                                                                                     |
 
 Browsers upload straight to R2 with presigned URLs, so files never pass through the web servers. See [Media Engine](/tech-docs/Media-Engine) for what happens next.
@@ -178,8 +178,8 @@ Browsers upload straight to R2 with presigned URLs, so files never pass through 
 | `scan_unoptimized_media_task`      | every 2 hours   | Finds profile and card photos not yet optimised and queues them                                          |
 | `scan_missing_thumbnails_task`     | nightly, 04:00  | Queues 720p thumbnails that are missing                                                                  |
 | `devportal.reconcile_user_storage` | nightly, 03:00  | Checks per-user storage counters against R2 (dry run)                                                    |
-| `devportal.cleanup_expired_images` | every 5 minutes | Purges legacy sandbox uploads past their expiry                                                          |
-| `scan_orphans_task`                | nightly, 05:00  | Scans R2 for unreferenced files and caches the result for the Orphans tab (report only, deletes nothing) |
+| `devportal.cleanup_expired_images` | every 5 minutes | Purges old asset uploads past their expiry                                                               |
+| `scan_orphans_task`                | nightly, 05:00  | Scans R2 for unreferenced files and caches the result for Storage cleanup (report only, deletes nothing) |
 | `purge_recycle_bin_task`           | nightly, 02:00  | Permanently deletes users (with their public photos), profiles and waitlist entries in the recycle bin for more than 30 days |
 | `purge_stale_sessions_task`        | nightly, 02:30  | Deletes creator sign-in sessions unused for 14 days (they no longer sign anyone in anyway)               |
 | `devportal.advance_billing_dates`  | hourly          | Moves passed billing dates of auto-renewing services (Service Payments) to their next cycle              |

@@ -1,7 +1,8 @@
 import localFont from "next/font/local";
 
 /*
- * The design system's fonts, in the weights its theme uses. Not preloaded: only rebuilt screens (`.ds`) ask for them.
+ * The design system's fonts, in the weights its theme uses. Not preloaded: that would fetch
+ * all eight files on every page, and most pages need three.
  * The files are the ones admin serves from public/web/.
  */
 export const inter = localFont({

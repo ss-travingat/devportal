@@ -10,13 +10,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Commands
 
-Package manager is bun (`bun.lock` present alongside a stale `package-lock.json` — prefer `bun`).
+Package manager is bun (`bun.lock`).
 
 - `bun dev` — start dev server (Next.js, Turbopack via config)
 - `bun run build` — production build
 - `bun start` — run production build
-- `bun run lint` — ESLint (flat config: `eslint-config-next` core-web-vitals + typescript)
-
+- `bun run lint` — ESLint (flat config: `eslint-config-next` core-web-vitals + typescript; the copied design system and Framer form are left out)
 - `bun run typecheck` — `tsc --noEmit` (path alias `@/*` → `src/*`)
 - `bun run test` — unit tests (Vitest, `tests/`)
 - `bun run test:e2e` — browser tests (Playwright, `e2e/`) on desktop Chromium and iPhone WebKit. They start their own app and `e2e/stand-in-backend.mjs` on ports 3110 and 3111, so they never reach a real server. `next dev` allows one copy per folder: stop `bun dev` first.
@@ -27,7 +26,7 @@ CI (`.github/workflows/ci.yml`) runs all of them on every push, but Vercel does 
 
 ### Routing
 
-Next.js App Router (Next 16, React 19) under `src/app/`. Pages: `/` (Home: failed jobs, renewals in the next 14 days, monthly spend and the latest release), `/login`, `/signin`, `/service-payments` (subscriptions), `/media-portal`, `/media-engine` and `/media-engine/[id]`, `/media-moderation` (status and steps of the photo check from `src/lib/moderation.ts`, and "Download report": a PDF made in the browser by `src/lib/moderation-report.ts` with the test totals, findings and rules from the same file), `/tech-docs` and `/tech-docs/[slug]`, `/changelog` (Releases / Unreleased tabs, search, filters, pages, all kept in the URL) and `/changelog/[version]`.
+Next.js App Router (Next 16, React 19) under `src/app/`. Pages: `/` (Home: failed jobs, renewals in the next 14 days, monthly spend and the latest release), `/login`, `/signin`, `/service-payments` (subscriptions), `/media-portal` (Asset uploads), `/framer-components` and `/framer-components/[slug]`, `/media-engine` and `/media-engine/[id]`, `/media-moderation` (status and steps of the photo check from `src/lib/moderation.ts`, and "Download report": a PDF made in the browser by `src/lib/moderation-report.ts` with the test totals, findings and rules from the same file), `/tech-docs` and `/tech-docs/[slug]`, `/changelog` (Releases / Unreleased tabs, search, filters, pages, all kept in the URL) and `/changelog/[version]`.
 
 ### Backend integration
 
@@ -56,7 +55,7 @@ Custom cookie-based session, not NextAuth/JWT-in-this-app. `src/proxy.ts` (Next.
 
 - `app/` — routes and route handlers (App Router)
 - `components/` — shared UI; `components/shell/` is the frame around every page (sidebar, phone menu; the links are in `nav.ts`); `components/media-engine/` holds the Media engine's tabs, and `FileDetails`, shown in the side panel and on a file's own page
-- `lib/` — `backend-client.ts` (Django fetch wrapper), `storage.ts` (localStorage persistence), `media-utils.ts`, `validations/subscription.ts`
+- `lib/` — `backend-client.ts` (Django fetch wrapper), `use-address.ts` (search, filters and pages kept in the address), `use-server.ts` (the Production / Dev switch), `media-utils.ts`, `validations/subscription.ts`
 - `docs/` — Markdown source files (with frontmatter: `title`, `description`, `category`, `author`, `updatedAt`) rendered at `/tech-docs/[slug]` by `components/ui/doc/DocText` (+ `components/docs/Diagram` for Mermaid diagrams). These are the team's source of truth for the whole platform: `0-Tech-Stack-Glance`, `Techstack` (architecture: services, data, jobs, security), `Servers-and-Network` (the three servers, Cloudflare, WireGuard, firewalls, Media Engine placement, monitoring, deploys), `Data-Model`, `Media-Engine`, `Explorer-Cards`, `Get-Featured`, `Waitlist`, `Admin-Platform`, `Runbook` (outages, DB restore, server moves). `docs/changelog/` holds the production changelog, one file per version plus `unreleased.md`, shown at `/changelog` (parsed by `src/lib/changelog.ts`; format and release steps in the Runbook, section 5): add a file with each release tag. All were re-verified against the code on 2026-11-09 — when backend/landing/admin behaviour changes, update the matching page and its `updatedAt`. Authoring notes: headings get an `id` ("9. Reports and appeals" is `#9-reports-and-appeals`), and `tests/lib/docs.test.ts` fails when a link between documents goes nowhere; in Mermaid flowchart labels use `\n` for line breaks (not `<br/>`), matching the existing diagrams. `\n` does not work in `sequenceDiagram` messages or `stateDiagram` labels (it shows literally): keep those on one line, or use a flowchart.
 - `types/` — shared TS types
 
@@ -64,11 +63,12 @@ Custom cookie-based session, not NextAuth/JWT-in-this-app. `src/proxy.ts` (Next.
 
 Tailwind CSS v4 via the Turbopack loader (`@tailwindcss/turbopack`, configured in `next.config.ts` for `globals.css` only: as `*.css` it breaks CSS modules), icons from `lucide-react`.
 
-The app is being rebuilt with the Travingat design system, phase by phase (`docs/design-system-revamp.md`). Old pages keep their own hardcoded dark colours inside the new frame. For rebuilt screens:
+Every screen uses the Travingat design system (the audit and the plan of the move: `docs/design-system-revamp.md`):
 
 - `src/design-system/` is an unchanged copy of the `design-system` repo's primitives and theme. Never edit it; update it with `node scripts/sync-design-system.mjs <clean checkout>`.
 - `src/components/ui/` has devportal's own parts built from those primitives; most are copies of admin's (`index.ts` lists them). `ui/doc` has the document reader, contents list and diagram frame.
-- Put `className="ds"` on the outermost element: it switches the theme on for what is inside. Colours come from theme variables only; no emojis, no `alert`/`confirm`. `tests/design-system/rules.test.ts` checks the folders listed in it: add each rebuilt one.
+- Put `className="ds"` on the outermost element: it switches the theme on for what is inside. Colours come from theme variables only; no emojis, no `alert`/`confirm`. `tests/design-system/rules.test.ts` checks the folders listed in it: add each new one.
+- Text is in Inter. Geist Mono is only for code, commit numbers and file IDs (`--font-code`).
 - `/ui-parts` shows every part, only under `bun dev`.
 
 ### Relation to other repos

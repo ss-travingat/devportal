@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist_Mono } from "next/font/google";
 import AppShell, { Frame } from "@/components/shell/AppShell";
 import Providers from "@/components/Providers";
 import { SIDEBAR_INIT_SCRIPT } from "@/lib/sidebar-config";
@@ -10,11 +10,7 @@ import "./globals.css";
 import "@/design-system/theme.scoped.css";
 import "@/components/ui/ds.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
+// Only for code, commit numbers and file IDs: the design system has no fixed-width font.
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
@@ -36,12 +32,12 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} ${inter.variable} ${interDisplay.variable} h-full antialiased`}
+      className={`${geistMono.variable} ${inter.variable} ${interDisplay.variable} antialiased`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: SIDEBAR_INIT_SCRIPT }} />
       </head>
-      <body className="min-h-screen text-white font-sans selection:bg-zinc-700 selection:text-white">
+      <body>
         <Providers>
           {/* On pages like /tech-docs/[slug] the address is only known once the page is asked for. Until then the frame
               shows without marking a link. */}

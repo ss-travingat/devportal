@@ -1,6 +1,6 @@
 # Devportal revamp: audit, plan and implementation plan
 
-1 January 2027. **Status:** Phases 0 to 6 are built. Phase 7 has not started.
+1 January 2027. **Status:** all phases are built and live. The audit describes devportal as it was before.
 
 **Goal:** rebuild every devportal screen with the Travingat design system, fix the UX, and remove the AI-generated look, as we did in admin. What the team can do, the page addresses and the API calls stay the same.
 
@@ -216,9 +216,9 @@ This is the largest phase and the only one that can delete files, so it comes af
 
 ## Phase 7: Clean up
 
-- [ ] Remove the old parts, Geist, and unused files (`MediaUploadModal.tsx` and `storage.ts`, 365 lines)
-- [ ] Fix the lint problems in rebuilt files (68 in total today, 19 of them errors)
-- [ ] Update `CLAUDE.md`, which still says services are saved in the browser and that headings have no links
+- [x] Remove the old parts, Geist (Geist Mono stays for code and IDs), and unused files (`MediaUploadModal.tsx` and `storage.ts`, 365 lines)
+- [x] Fix the lint problems in rebuilt files (68 in total today, 19 of them errors)
+- [x] Update `CLAUDE.md`, which still says services are saved in the browser and that headings have no links
 
 ## Checks after every phase
 

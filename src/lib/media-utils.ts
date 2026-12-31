@@ -5,7 +5,7 @@ export function fileSize(bytes: number | null | undefined): string {
   return bytes ? formatBytes(bytes, 1) : "";
 }
 
-export function formatBytes(bytes: number | null | undefined, decimals = 2): string {
+function formatBytes(bytes: number | null | undefined, decimals = 2): string {
   if (bytes === null || bytes === undefined || isNaN(bytes) || bytes === 0) {
     return '0 B';
   }
@@ -26,29 +26,6 @@ export function formatDuration(seconds: number | null | undefined): string {
   const mins = Math.floor(seconds / 60);
   const remSecs = Math.round(seconds % 60);
   return `${mins}m ${remSecs}s`;
-}
-
-export function formatDate(dateString: string | null | undefined): string {
-  if (!dateString) return '—';
-  try {
-    const d = new Date(dateString);
-    if (isNaN(d.getTime())) return '—';
-    return d.toLocaleString(undefined, {
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-    });
-  } catch {
-    return '—';
-  }
-}
-
-export function getFileExtension(filename: string | null | undefined): string {
-  if (!filename) return '';
-  const parts = filename.split('.');
-  return parts.length > 1 ? parts.pop()?.toLowerCase() || '' : '';
 }
 
 /**
