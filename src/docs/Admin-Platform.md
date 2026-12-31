@@ -3,7 +3,7 @@ title: Admin Platform — Operations Dashboard
 description: What the Travingat team does in admin.travingat.com — profile review, Get Featured approvals, the profile editor and sample profiles, waitlist and users, and the recycle bin — and what each action changes.
 category: Architecture
 author: Travingat Engineering
-updatedAt: 2026-12-19
+updatedAt: 2026-12-31
 ---
 
 # Admin Platform — Operations Dashboard
