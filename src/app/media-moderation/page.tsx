@@ -1,88 +1,78 @@
-import type { Metadata } from 'next';
-import { Check, ChevronRight, Circle, CircleDot } from 'lucide-react';
-import ReportButton from '@/components/moderation/ReportButton';
-import { PHASES, SUMMARY, type StepStatus } from '@/lib/moderation';
+import { ChevronRight } from "lucide-react";
+import type { Metadata } from "next";
+import { ReportButton } from "@/components/moderation/ReportButton";
+import { DetailRow, DetailRows, Page, PageHeader, StatusTag, type Status } from "@/components/ui";
+import { Text } from "@/design-system";
+import { PHASES, SUMMARY, type StepStatus } from "@/lib/moderation";
+import styles from "./moderation.module.css";
 
-export const metadata: Metadata = { title: 'Photo moderation - Devportal' };
+export const metadata: Metadata = { title: "Photo moderation - Devportal" };
 
-const STATUS: Record<StepStatus, { label: string; icon: typeof Check; className: string }> = {
-  done: { label: 'Done', icon: Check, className: 'text-emerald-400' },
-  next: { label: 'Next', icon: CircleDot, className: 'text-amber-400' },
-  todo: { label: 'To do', icon: Circle, className: 'text-white/50' },
+const STATUS: Record<StepStatus, Status> = {
+  done: { label: "Done", tone: "live" },
+  next: { label: "Next", tone: "waiting" },
+  todo: { label: "To do", tone: "neutral" },
 };
 
-const H2 = 'text-[17px] font-semibold text-white mb-1';
-const INTRO = 'text-[13px] text-white/60 mb-3';
-const CARD = 'rounded-lg border border-zinc-800/60 bg-[#0d0d0d]';
-
-export default function MediaModerationPage() {
-  const steps = PHASES.flatMap((p) => p.steps);
-  const done = steps.filter((s) => s.status === 'done').length;
-
+export default function PhotoModerationPage() {
+  const steps = PHASES.flatMap((phase) => phase.steps);
+  const isDone = ({ status }: { status: StepStatus }) => status === "done";
+  // What is being worked on is open.
+  const now = PHASES.findIndex((phase) => !phase.steps.every(isDone));
   return (
-    <div className="px-4 sm:px-8 py-8 w-full">
-      <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
-        <div>
-          <h1 className="text-[22px] font-bold tracking-tight text-white">Photo moderation</h1>
-          <p className="text-[13px] text-white/60 mt-1">
-            An automatic check on every photo a member uploads: where the work stands. The report has the test results and the rules.
-          </p>
+    <div className="ds">
+      <Page>
+        <PageHeader title="Photo moderation" description="An automatic check on every photo a member uploads, and where the work stands. The report has the test results and the rules." actions={<ReportButton />} />
+        <div className={styles.page}>
+          <section aria-label="Where it stands" className={styles.box}>
+            <DetailRows>
+              {SUMMARY.map(({ label, value, note }) => (
+                <DetailRow key={label} label={label}>
+                  <span className={styles.value}>
+                    <strong>{value}</strong>
+                    {`${note}.`}
+                  </span>
+                </DetailRow>
+              ))}
+            </DetailRows>
+          </section>
+
+          <section aria-label="Progress" className={styles.progress}>
+            <div className={styles.heading}>
+              <Text as="h2" variant="h7">
+                Progress
+              </Text>
+              <Text variant="text-sm" color="color-white-400">
+                {`${steps.filter(isDone).length} of ${steps.length} steps done`}
+              </Text>
+            </div>
+            {PHASES.map((phase, i) => (
+              <details key={phase.name} open={i === now} className={styles.phase}>
+                <summary>
+                  <ChevronRight size={18} aria-hidden />
+                  <h3>{phase.name}</h3>
+                  <span>{`${phase.steps.filter(isDone).length} of ${phase.steps.length}`}</span>
+                </summary>
+                <ul>
+                  {phase.steps.map((step) => (
+                    <li key={step.title}>
+                      <div>
+                        <Text variant="text-sm" weight="medium">
+                          {step.title}
+                        </Text>
+                        <Text variant="text-sm" color="color-white-400">
+                          {step.detail}
+                        </Text>
+                      </div>
+                      <StatusTag status={STATUS[step.status]} />
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            ))}
+          </section>
         </div>
-        <ReportButton />
-      </div>
-
-      <dl className="grid gap-3 sm:grid-cols-3">
-        {SUMMARY.map((item) => (
-          <div key={item.label} className={`${CARD} px-4 py-3`}>
-            <dt className="text-[12px] text-white/50">{item.label}</dt>
-            <dd className="mt-1 text-[15px] font-semibold text-white">{item.value}</dd>
-            <dd className="mt-0.5 text-[12px] text-white/60">{item.note}</dd>
-          </div>
-        ))}
-      </dl>
-
-      <div className="mt-9 max-w-3xl">
-        <section>
-          <h2 className={H2}>Progress</h2>
-          <p className={INTRO}>
-            {done} of {steps.length} steps done.
-          </p>
-          <div className="space-y-2">
-            {PHASES.map((phase) => {
-              const phaseDone = phase.steps.filter((step) => step.status === 'done').length;
-              return (
-                <details key={phase.name} className={`${CARD} group`}>
-                  <summary className="flex items-center gap-2 px-4 py-3 rounded-lg cursor-pointer list-none [&::-webkit-details-marker]:hidden hover:bg-zinc-800/30 transition-colors">
-                    <ChevronRight
-                      className="w-4 h-4 shrink-0 text-white/50 transition-transform group-open:rotate-90"
-                      aria-hidden="true"
-                    />
-                    <h3 className="min-w-0 flex-1 text-[13px] font-semibold text-white">{phase.name}</h3>
-                    <span className="text-[12px] tabular-nums text-white/60">
-                      {phaseDone} of {phase.steps.length}
-                    </span>
-                  </summary>
-                  <ul className="border-t border-zinc-800/60 divide-y divide-zinc-800/60">
-                    {phase.steps.map((step) => {
-                      const { label, icon: Icon, className } = STATUS[step.status];
-                      return (
-                        <li key={step.title} className="flex items-start gap-3 px-4 py-3">
-                          <Icon className={`w-4 h-4 mt-0.5 shrink-0 ${className}`} aria-hidden="true" />
-                          <div className="min-w-0 flex-1">
-                            <p className="text-[13px] font-medium text-white">{step.title}</p>
-                            <p className="text-[12px] text-white/60 mt-0.5">{step.detail}</p>
-                          </div>
-                          <span className={`text-[12px] shrink-0 ${className}`}>{label}</span>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </details>
-              );
-            })}
-          </div>
-        </section>
-      </div>
+      </Page>
     </div>
   );
 }

@@ -1,39 +1,24 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
-import { Download } from 'lucide-react';
+import { Download } from "lucide-react";
+import { useState } from "react";
+import { useToast } from "@/components/ui";
+import { Button, Spinner } from "@/design-system";
 
-export default function ReportButton() {
-  const [state, setState] = useState<'ready' | 'working' | 'failed'>('ready');
-
+/** Makes the PDF report in the browser. */
+export function ReportButton() {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
   const download = async () => {
-    setState('working');
+    setBusy(true);
     try {
       // The PDF library is large, so it only loads when someone asks for the report.
-      const { downloadReport } = await import('@/lib/moderation-report');
+      const { downloadReport } = await import("@/lib/moderation-report");
       downloadReport();
-      setState('ready');
     } catch {
-      setState('failed');
+      toast({ kind: "error", title: "The report couldn't be made. Try again." });
     }
+    setBusy(false);
   };
-
-  return (
-    <div className="flex items-center gap-3">
-      {state === 'failed' && (
-        <p role="alert" className="text-[12px] text-red-300">
-          The report could not be made. Try again.
-        </p>
-      )}
-      <button
-        type="button"
-        onClick={download}
-        disabled={state === 'working'}
-        className="inline-flex items-center gap-2 h-9 px-3.5 rounded-md bg-white text-black text-[13px] font-medium hover:bg-white/90 disabled:opacity-60 transition-colors cursor-pointer whitespace-nowrap"
-      >
-        <Download className="w-4 h-4" aria-hidden="true" />
-        {state === 'working' ? 'Preparing...' : 'Download report'}
-      </button>
-    </div>
-  );
+  return <Button label={busy ? "Making the report…" : "Download report"} size="sm" disabled={busy} iconStart={busy ? <Spinner size={16} /> : <Download size={16} />} onPress={download} />;
 }

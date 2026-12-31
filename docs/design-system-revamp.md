@@ -1,6 +1,6 @@
 # Devportal revamp: audit, plan and implementation plan
 
-1 January 2027. **Status:** Phases 0 to 5 are built. Phases 6 and 7 have not started.
+1 January 2027. **Status:** Phases 0 to 6 are built. Phase 7 has not started.
 
 **Goal:** rebuild every devportal screen with the Travingat design system, fix the UX, and remove the AI-generated look, as we did in admin. What the team can do, the page addresses and the API calls stay the same.
 
@@ -210,9 +210,9 @@ This is the largest phase and the only one that can delete files, so it comes af
 
 ## Phase 6: Smaller pages
 
-- [ ] Asset uploads. Load the list when the page opens: today it says "0" for the first minute, or until Refresh is pressed
-- [ ] Photo moderation
-- [ ] Framer components
+- [x] Asset uploads. Load the list when the page opens: today it says "0" for the first minute, or until Refresh is pressed
+- [x] Photo moderation
+- [x] Framer components
 
 ## Phase 7: Clean up
 

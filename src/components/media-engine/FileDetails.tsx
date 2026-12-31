@@ -4,8 +4,8 @@ import { Copy } from "lucide-react";
 import { useState } from "react";
 import { dateTime, DetailLinks, DetailNote, DetailRow, DetailRows, DetailSection, fileStatus, FilterTabs, NewTabLink, StatusTag } from "@/components/ui";
 import { Button, Text, TextLink } from "@/design-system";
-import type { EngineAsset, EngineJob } from "@/types/media";
-import { canRetry, hasFailed, jobName, kindOf, newestFirst, saved, sizes, took, versionsOf, type Version } from "./engine";
+import type { EngineAsset, EngineJob, EngineJobLog } from "@/types/media";
+import { canRetry, hasFailed, jobName, kindOf, newestFirst, saved, sizes, took, versionsOf } from "./engine";
 import styles from "./engine.module.css";
 
 /** Everything about one file. The side panel and the file's own page both show this. */
@@ -23,7 +23,7 @@ export function FileDetails({ file, onRetry, busy = false }: { file: EngineAsset
       <div className={styles.look}>
         {version ? (
           <>
-            <Preview key={version.url} version={version} video={file.media_type === "VIDEO"} />
+            <Preview key={version.url} url={version.url} alt={`${version.label} version`} video={file.media_type === "VIDEO" && !version.id.startsWith("thumb")} />
             {versions.length > 1 && <FilterTabs label="Version" tabs={versions.map(({ id, label }) => ({ id, label }))} value={version.id} onChange={setChosen} />}
             <DetailRows>
               <DetailRow label="Size">{version.size}</DetailRow>
@@ -91,17 +91,7 @@ export function FileDetails({ file, onRetry, busy = false }: { file: EngineAsset
                 {onRetry && canRetry(job) && <Button label="Try again" size="xs" variant="secondary" disabled={busy} onPress={() => onRetry(job)} />}
               </div>
               <DetailNote>{[`Started ${dateTime(job.started_at || job.created_at)}`, took(job.duration_seconds) && `took ${took(job.duration_seconds)}`, job.attempts > 1 && `${job.attempts} tries`].filter(Boolean).join(", ")}</DetailNote>
-              {job.logs?.length > 0 && (
-                <ol className={styles.log} aria-label={`Log of ${jobName(job.job_type)}`} tabIndex={0}>
-                  {[...job.logs]
-                    .sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp))
-                    .map((line, i) => (
-                      <li key={i}>
-                        <time dateTime={line.timestamp}>{clock(line.timestamp)}</time> <strong>{line.stage}</strong> {line.message}
-                      </li>
-                    ))}
-                </ol>
-              )}
+              {job.logs?.length > 0 && <Log lines={job.logs} label={`Log of ${jobName(job.job_type)}`} />}
             </div>
           ))}
         </DetailSection>
@@ -113,24 +103,37 @@ export function FileDetails({ file, onRetry, busy = false }: { file: EngineAsset
 /** To the second, in IST: a job is often done within a minute. */
 const clock = (raw: string) => new Date(raw).toLocaleTimeString("en-GB", { timeZone: "Asia/Kolkata" });
 
-function Preview({ version, video }: { version: Version; video: boolean }) {
+/** What a job wrote down, oldest first. */
+export const Log = ({ lines, label }: { lines: EngineJobLog[]; label: string }) => (
+  <ol className={styles.log} aria-label={label} tabIndex={0}>
+    {[...lines]
+      .sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp))
+      .map((line, i) => (
+        <li key={i}>
+          <time dateTime={line.timestamp}>{clock(line.timestamp)}</time> <strong>{line.stage}</strong> {line.message}
+        </li>
+      ))}
+  </ol>
+);
+
+export function Preview({ url, alt, video = false }: { url: string | null; alt: string; video?: boolean }) {
   const [failed, setFailed] = useState(false);
   return (
     <div className={styles.preview}>
-      {!version.url || failed ? (
-        <DetailNote>{version.url ? "Your browser can't show this version. Open the file to download it." : "This version has no address yet."}</DetailNote>
-      ) : video && !version.id.startsWith("thumb") ? (
-        <video src={version.url} controls preload="metadata" onError={() => setFailed(true)} />
+      {!url || failed ? (
+        <DetailNote>{url ? "Your browser can't show this version. Open the file to download it." : "This version has no address yet."}</DetailNote>
+      ) : video ? (
+        <video src={url} controls preload="metadata" onError={() => setFailed(true)} />
       ) : (
         // eslint-disable-next-line @next/next/no-img-element -- shows the stored file itself, not a copy made by Next.js
-        <img src={version.url} alt={`${version.label} version`} onError={() => setFailed(true)} />
+        <img src={url} alt={alt} onError={() => setFailed(true)} />
       )}
     </div>
   );
 }
 
-function CopyLink({ url }: { url: string }) {
-  const [said, setSaid] = useState("Copy link");
+export function CopyLink({ url, label = "Copy link" }: { url: string; label?: string }) {
+  const [said, setSaid] = useState(label);
   return (
     <span role="status">
       <TextLink

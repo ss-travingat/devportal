@@ -1,12 +1,13 @@
-'use client';
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { AssetUploads } from "@/components/uploads/AssetUploads";
 
-import React from 'react';
-import MediaPortalView from '@/components/MediaPortalView';
+export const metadata: Metadata = { title: "Asset uploads - Devportal" };
 
-export default function MediaPortalPage() {
+export default function AssetUploadsPage() {
   return (
-    <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      <MediaPortalView />
-    </div>
+    <Suspense>
+      <AssetUploads />
+    </Suspense>
   );
 }

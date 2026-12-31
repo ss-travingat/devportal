@@ -10,27 +10,27 @@ export type FramerComponentMeta = {
   title: string;
   description: string;
   file: string; // filename under src/components/framer/
-  /** Devportal-only: shows a "reset test session" button (the component itself is unchanged). */
+  /** Devportal-only: shows "Start over" (the component itself is unchanged). */
   hasTestSession?: boolean;
 };
 
 export const FRAMER_COMPONENTS: FramerComponentMeta[] = [
   {
     slug: 'desktop-waitlist',
-    title: 'Desktop Waitlist',
-    description: 'Desktop layout variant of the waitlist email capture bar.',
+    title: 'Desktop waitlist',
+    description: 'The waitlist email field for wide screens.',
     file: 'desktop-waitlist.tsx',
   },
   {
     slug: 'mobile-waitlist',
-    title: 'Mobile Waitlist',
-    description: 'Mobile layout variant of the waitlist email capture bar.',
+    title: 'Mobile waitlist',
+    description: 'The waitlist email field for phones.',
     file: 'mobile-waitlist.tsx',
   },
   {
     slug: 'get-featured',
     title: 'Get Featured',
-    description: 'Full email → OTP → application → status flow for Get Featured.',
+    description: 'The whole application: email, code, form and status.',
     file: 'getfeaturedMono.tsx',
     hasTestSession: true,
   },

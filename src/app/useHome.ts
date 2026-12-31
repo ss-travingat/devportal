@@ -34,11 +34,12 @@ export function useHome() {
   // The exchange rate is only needed for services paid in rupees; without it the sum can't be right.
   const perMonth = rate.isPending ? undefined : from(services, (all) => estimatedMonthlyUSD(all, from(rate, (r) => r.USD_TO_INR) ?? null));
 
+  // The backend lists the newest 150 uploads at most, and counts only those.
   const totals: Total[] = [
     { label: "Files", value: from(engine, (stats) => stats.total_media) },
     { label: "Jobs running or waiting", value: jobs && jobs.pending + jobs.processing + (jobs.retrying ?? 0) },
     { label: "Space saved", value: from(engine, (stats) => (stats.total_media > 0 ? `${stats.savings_pct}%` : "0%")) },
-    { label: "Asset uploads", value: from(uploads, (list) => list.total) },
+    { label: "Asset uploads", value: from(uploads, (list) => (list.total >= 150 ? "150+" : list.total)) },
     { label: "Active services", value: from(services, (all) => all.filter((service) => service.status === "Active").length) },
     { label: "Services per month", value: typeof perMonth === "number" ? money(perMonth, "USD") : perMonth },
   ];

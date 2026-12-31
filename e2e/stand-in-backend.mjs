@@ -97,9 +97,9 @@ const upload = (i) => ({
   thumbnail_size: 30_000,
   is_compressed: i % 2 === 0,
   bucket_name: "travingat-assets",
-  asset_url: `https://cdn.travingat.com/assets/x${i}`,
-  status: "READY",
-  tag: "PERMANENT",
+  asset_url: i === 3 ? null : picture(i),
+  status: i === 3 ? "ERROR" : "READY",
+  tag: i === 3 ? "ERROR" : "PERMANENT",
   is_live: false,
   is_permanent: true,
   is_expired: false,
@@ -110,8 +110,8 @@ const upload = (i) => ({
   completed_at: ago(i * 30),
   expires_at: null,
   purged_at: null,
-  logs: [],
-  error_message: null,
+  logs: [{ stage: "Upload", message: "Stored in travingat-assets", timestamp: ago(i * 30) }],
+  error_message: i === 3 ? "The file is damaged" : null,
 });
 
 const FORMATS = [
@@ -182,7 +182,7 @@ const BIN_PAGE = 20;
 /** Any cookie value but this one is a signed-in admin. The code that signs in is 123456. */
 export const REFUSED_SESSION = "expired";
 let state;
-const reset = () => (state = { down: false, calls: [], bin: list(21, binned), services: SERVICES, unused: ORPHANS.orphans, scans: 1 });
+const reset = () => (state = { down: false, calls: [], bin: list(21, binned), services: SERVICES, unused: ORPHANS.orphans, uploads: list(4, upload), scans: 1 });
 reset();
 
 const page = (results, count = results.length * 8) => ({ count, next: null, previous: null, results });
@@ -203,7 +203,7 @@ function read(path, query) {
     // Deleting makes the backend forget its scan until the next one.
     return state.scans ? { ...ORPHANS, orphans: state.unused, totalOrphaned: state.unused.length, totalOrphanedBytes: state.unused.reduce((sum, { size }) => sum + size, 0), scannedAt: ago(30 - state.scans) } : { pending: true };
   if (path.includes("service-payments")) return state.services;
-  if (path.includes("uploads")) return { total: 4, uploads: list(4, upload) };
+  if (path.includes("uploads")) return { total: state.uploads.length, uploads: state.uploads };
   const one = path.match(/^\/api\/media\/m(\d+)/);
   if (one) return asset(Number(one[1]));
   if (path.startsWith("/api/media")) return page(list(12, (i) => asset(i)));
@@ -222,6 +222,12 @@ function change(method, path, body) {
     if (subscription.vendor === "Refused") return { errors: { vendor: "There is a service with this name already." } };
     state.services = id ? state.services.map((one) => (one.id === id ? subscription : one)) : [subscription, ...state.services];
     return { subscription };
+  }
+  const gone = path.match(/uploads\/(\w+)\/delete/)?.[1];
+  if (gone || path.includes("clear-logs")) {
+    const before = state.uploads.length;
+    state.uploads = state.uploads.filter(({ id, status }) => (gone ? id !== gone : status !== "ERROR"));
+    return { success: true, deleted_count: before - state.uploads.length };
   }
   if (path.includes("orphans")) {
     if (method === "POST") {
