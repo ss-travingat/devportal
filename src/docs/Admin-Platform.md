@@ -168,7 +168,7 @@ Visitors press **Report** on a photo, country, collection, profile or Explorer C
 | Other unlawful content (added by staff) | 36 hours |
 | Copyright, privacy, something else | 7 days |
 
-- **What goes out by itself:** the reporter gets the report number by email. Urgent reports sent with the button are also emailed to `hello@travingat.com` (backend `REPORTS_EMAIL`). Someone has to watch that inbox day and night. Other reports only wait in the queue.
+- **What goes out by itself:** the reporter gets the report number and a copy of their report by email. Links in the copy are not clickable, because anyone can type someone else's address in the form, and for child abuse the text and link are left out. Urgent reports sent with the button are also emailed to `hello@travingat.com` (backend `REPORTS_EMAIL`). Someone has to watch that inbox day and night. Other reports only wait in the queue.
 - **A complaint that arrives by email** or an official order: use **Add a report**, with the time it arrived, so the deadline counts from then.
 - **Actions:** *Hide now, decide later* takes the photo down until you decide. *Remove* needs the rule or law it broke, and emails the member unless you tick that the law forbids it. *Keep* brings back anything you hid. *Ask the reporter* emails them your question.
 - **A whole profile or card** can't be hidden from here. Disable the account in Users or unpublish the profile, then tick "I removed it another way".
