@@ -31,6 +31,7 @@ flowchart TD
 | **Profiles → Orphans** | R2 files no profile, card or user references |
 | **Users** | Registered accounts with their card and profile; sample accounts are not listed |
 | **Waitlist** | Every signup with its context and funnel status |
+| **Reports** | What people reported, sorted by deadline, and members' appeals (see [Reports and appeals](#9-reports-and-appeals)). Not released yet |
 | **Recycle Bin** | Restore or permanently delete removed users, profiles and waitlist entries |
 | **Super Admin** | Super admins only: add admins, enable or disable accounts, remove super admin rights |
 
@@ -127,7 +128,8 @@ A nightly job (`core.celery.purge_recycle_bin_task`, runs at 02:00 UTC on the ma
 - **User:** deletes their waitlist entry, their Featured Profile with all its photo rows, their Explorer Card, then the user.
 - **Profile:** deletes it with its photo folders, collections and image rows.
 - **Placeholder (sample) accounts:** refused.
-- **Files:** the photos in R2 are not deleted. They show up later in **Orphans**.
+- **Photos of a deleted account:** their public files, thumbnails and Cloudflare's copies are deleted too, by hand or by the nightly job. Two kinds stay: a photo another profile, card or account still shows, and one held for a report. Accounts deleted before this was added (31 Dec 2026) left their files behind; those are in **Orphans**.
+- **Photos of a profile deleted alone:** when the nightly job deletes only the profile, its photos stay and show up in **Orphans**.
 
 ---
 
@@ -150,3 +152,27 @@ Files younger than 24 hours are never listed. Its delete action **permanently re
 | Data | TanStack Query over the backend API |
 | Auth | Emailed 6-digit code → 7-day `admin_session` cookie (behind a Cloudflare Access PIN every 24 hours) issued by the backend (`admins` app) |
 | Hosting | `travingat-admin` container on the load-test server (since 2026-12-17), served at `admin.travingat.com` through that server's Cloudflare tunnel; it calls the API over WireGuard at `http://10.8.0.1:8000`. See [Servers & Network](/tech-docs/Servers-and-Network) |
+
+---
+
+## 9. Reports and appeals
+
+*Built on 31 Dec 2026; not released yet.*
+
+Visitors press **Report** on a photo, country, collection, profile or Explorer Card (no account needed). Nothing is automated: a person decides every report.
+
+| Reason | Decide within |
+| :--- | :--- |
+| Court or government order (added by staff) | 3 hours |
+| Child abuse, intimate image, impersonation or fake image | 2 hours |
+| Other unlawful content (added by staff) | 36 hours |
+| Copyright, privacy, something else | 7 days |
+
+- **What goes out by itself:** the reporter gets the report number by email. Urgent reports sent with the button are also emailed to `hello@travingat.com` (backend `REPORTS_EMAIL`). Someone has to watch that inbox day and night. Other reports only wait in the queue.
+- **A complaint that arrives by email** or an official order: use **Add a report**, with the time it arrived, so the deadline counts from then.
+- **Actions:** *Hide now, decide later* takes the photo down until you decide. *Remove* needs the rule or law it broke, and emails the member unless you tick that the law forbids it. *Keep* brings back anything you hid. *Ask the reporter* emails them your question.
+- **A whole profile or card** can't be hidden from here. Disable the account in Users or unpublish the profile, then tick "I removed it another way".
+- **Child abuse:** only super admins and the addresses in `REPORTS_OFFICERS` can open these. Report to the police (cybercrime.gov.in) within 2 hours and record the reference number. Don't download, copy or forward the content. The removed photo cannot be opened in admin; if the police ask for it, a developer fetches it from `blocked/` in storage.
+- **Appeals:** the member has 30 days, from the link in their removal email. Ideally a different person answers.
+- **Removed photos** are kept for 180 days, locked away from the site. Emptying the recycle bin or purging the account doesn't delete them early. If the police ask for longer, a developer has to extend it.
+- **Monthly totals:** pick the month at the bottom of the page and download the CSV.

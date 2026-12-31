@@ -238,6 +238,8 @@ sequenceDiagram
 
 **Server safety net.** The backend still accepts a HEIC upload itself: presign with `purpose: "source"` puts it under `sources/<prefix>/<uuid>.heic`, and an optimize call with `sourceKey` (and an optional `crop`) makes the AVIF from it (`ImageProcessor.prepare_source`, `MediaAsset.source_key` / `crop`). That path applies the photo's rotation, converts to sRGB and drops EXIF, XMP and IPTC data (often GPS) before encoding. The current apps don't use it. The hourly raw-media cleanup still removes leftover `sources/` files older than 24 hours.
 
+**No location in published photos.** Every photo and thumbnail is encoded with only its colour profile (`ImageProcessor.KEEP`): no EXIF, XMP or IPTC. Until 31 Dec 2026 an ordinary JPEG, PNG or WebP kept its own, GPS included. `manage.py strip_photo_locations` counts the published files that still have it, and with `--apply` blanks it inside the file without encoding the picture again.
+
 ---
 
 ## 5. Queues and retries
@@ -317,6 +319,7 @@ flowchart LR
 
 - **Soft delete and restore** are instant and keep the files.
 - **Permanent delete** deletes the row, then its working files (`raw/`, `optimized/`, `thumbnails/` under the asset's id) from R2; the nightly sweep catches any it missed. The public photo and thumbnail are not deleted with it: profiles and cards may still show them, and the orphan cleanup removes them once nothing names them.
+- **A deleted account** is the exception: `services/account_photos.py` lists every photo its account, card, profiles and uploads name, before the rows go. After the commit, `delete_account_photos_task` deletes the public files, thumbnails and Cloudflare's copies, except photos something else still shows or a report is holding. The list waits in an `ACCOUNT_PHOTOS_DELETED` row of `media_engine_usageevent`, so the nightly sweep finishes a task that was lost.
 - **Storage counters:** `devportal_userstorage` keeps per-user byte counts. They're updated on delete, restore and successful processing, and reconciled nightly.
 
 > **Orphan cleanup:** the orphan scanner (Profiles → Orphans in admin, and the devportal Orphans tab) lists R2 objects that no profile, card or user references. Its delete **permanently** removes them from R2, so check the list first. Photos of soft-deleted profiles and users count as referenced. Files younger than 24 hours are never listed, and the delete re-checks every key against the database, skipping any that became referenced since the scan. Each delete run records who ran it (the signed-in admin's email, or "service token" when devportal called without an admin session), their IP and every key it deleted, in one `ORPHAN_CLEANUP_RUN` row of `media_engine_usageevent`, and logs a WARNING line naming the admin (since 2026-12-14; the cleanup of 2026-12-08 left no record of who ran it). The **Scan** button queues the scan on the maintenance worker and waits for the result; the list otherwise comes from the nightly scan (cached for 24 hours).

@@ -180,7 +180,7 @@ Browsers upload straight to R2 with presigned URLs, so files never pass through 
 | `devportal.reconcile_user_storage` | nightly, 03:00  | Checks per-user storage counters against R2 (dry run)                                                    |
 | `devportal.cleanup_expired_images` | every 5 minutes | Purges legacy sandbox uploads past their expiry                                                          |
 | `scan_orphans_task`                | nightly, 05:00  | Scans R2 for unreferenced files and caches the result for the Orphans tab (report only, deletes nothing) |
-| `purge_recycle_bin_task`           | nightly, 02:00  | Permanently deletes users, profiles and waitlist entries in the recycle bin for more than 30 days        |
+| `purge_recycle_bin_task`           | nightly, 02:00  | Permanently deletes users (with their public photos), profiles and waitlist entries in the recycle bin for more than 30 days |
 | `purge_stale_sessions_task`        | nightly, 02:30  | Deletes creator sign-in sessions unused for 14 days (they no longer sign anyone in anyway)               |
 | `devportal.advance_billing_dates`  | hourly          | Moves passed billing dates of auto-renewing services (Service Payments) to their next cycle              |
 | `devportal.send_renewal_reminders` | daily, 03:40    | Emails renewal reminders 7 days and 1 day before a service's billing date (09:10 IST)                    |

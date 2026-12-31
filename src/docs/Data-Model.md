@@ -297,6 +297,12 @@ These links are matched by value, so the database does not enforce them:
 
 ---
 
+### Reports
+
+`reports_report` holds one row per complaint: who sent it, what it is about (a handle and, for a photo, its address), the deadline, each step taken (`history`), and the appeal. It has no foreign keys, so it stays when the account or content it is about is deleted. A photo taken down for a report has `keep_until` set on its `media_engine_mediamoderation` row (180 days), and `restricted` when the reason was child abuse.
+
+---
+
 ## 5. Protecting the sample profiles
 
 The admin-made sample profiles hold most of the platform's photos (about 15,000 image rows across 20 profiles). Before any migration that touches profiles:
