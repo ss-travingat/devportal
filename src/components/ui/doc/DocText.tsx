@@ -11,12 +11,16 @@ type Node = { type: string; tagName?: string; value?: string; properties?: Recor
 
 const textOf = (node: Node): string => node.value ?? (node.children ?? []).map(textOf).join("");
 
-/** Gives the headings their ids, the same ones docHeadings() lists. */
+/** Gives the headings their ids, the same ones docHeadings() lists, and tells each block of code which heading it is under. */
 function headingIds() {
   return (tree: Node) => {
     const id = idMaker();
+    let under = "";
     const visit = (node: Node) => {
-      if (/^h[1-6]$/.test(node.tagName ?? "")) node.properties = { ...node.properties, id: id(textOf(node)) };
+      if (/^h[1-6]$/.test(node.tagName ?? "")) {
+        under = textOf(node);
+        node.properties = { ...node.properties, id: id(under) };
+      } else if (node.tagName === "pre") node.properties = { ...node.properties, under };
       else node.children?.forEach(visit);
     };
     visit(tree);
@@ -38,7 +42,7 @@ function DocLink({ href = "", children }: { href?: string; children?: ReactNode 
  *
  * Authors may write HTML in it. It is cleaned before it is shown, so it can't run scripts.
  */
-export function DocText({ children, diagram }: { children: string; /** Draws a ```mermaid block. Without it the block shows as code. */ diagram?: (code: string) => ReactNode }) {
+export function DocText({ children, diagram }: { children: string; /** Draws a ```mermaid block, given the heading it is under. Without it the block shows as code. */ diagram?: (code: string, under: string) => ReactNode }) {
   return (
     <div className={styles.doc}>
       <ReactMarkdown
@@ -56,7 +60,7 @@ export function DocText({ children, diagram }: { children: string; /** Draws a `
           pre: ({ node, children: code }: ComponentPropsWithoutRef<"pre"> & ExtraProps) => {
             const block = node?.children[0] as Node | undefined;
             const language = String(block?.properties?.className ?? "");
-            if (diagram && block && language === "language-mermaid") return diagram(textOf(block).trimEnd());
+            if (diagram && block && language === "language-mermaid") return diagram(textOf(block).trimEnd(), String(node?.properties.under ?? ""));
             return <pre tabIndex={0}>{code}</pre>;
           },
         }}

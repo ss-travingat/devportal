@@ -1,14 +1,14 @@
 import { DocMeta } from '@/types/docs';
 
-const CATEGORY_ORDER = ['Overview', 'Platform', 'Product', 'Operations', 'General'];
+const CATEGORY_ORDER = ['Overview', 'Architecture', 'Product', 'Operations', 'General'];
 
 /**
  * Groups docs by category in the order used across Tech Docs:
  * known categories first (CATEGORY_ORDER), then the rest alphabetically.
  * Docs keep their incoming order within a category.
  */
-export function groupDocsByCategory(docs: DocMeta[]): Map<string, DocMeta[]> {
-  const map = new Map<string, DocMeta[]>();
+export function groupDocsByCategory<Doc extends DocMeta>(docs: Doc[]): Map<string, Doc[]> {
+  const map = new Map<string, Doc[]>();
   for (const doc of docs) {
     const cat = doc.category || 'General';
     if (!map.has(cat)) map.set(cat, []);
@@ -26,7 +26,7 @@ export function groupDocsByCategory(docs: DocMeta[]): Map<string, DocMeta[]> {
   );
 }
 
-/** Flat reading order (matches the grouped list), used for the Next button. */
-export function readingOrder(docs: DocMeta[]): DocMeta[] {
+/** Flat reading order (matches the grouped list), used for the previous and next links. */
+export function readingOrder<Doc extends DocMeta>(docs: Doc[]): Doc[] {
   return [...groupDocsByCategory(docs).values()].flat();
 }

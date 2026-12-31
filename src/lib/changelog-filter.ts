@@ -1,3 +1,4 @@
+import { dateOnly } from '@/components/ui/dateTime';
 import type { ChangelogEntry, Release, Repo } from '@/types/changelog';
 
 export interface ChangelogFilters {
@@ -40,10 +41,11 @@ export function countBy(entries: ChangelogEntry[], values: (e: ChangelogEntry) =
   return [...counts].sort(([a, x], [b, y]) => y - x || a.localeCompare(b));
 }
 
-/** Page numbers to show: first, last and the ones around the current page; 0 is a gap. */
-export function pageList(page: number, pages: number): number[] {
-  const shown = Array.from({ length: pages }, (_, i) => i + 1).filter(
-    (n) => n === 1 || n === pages || Math.abs(n - page) <= 1
-  );
-  return shown.flatMap((n, i) => (i > 0 && n - shown[i - 1] > 1 ? [0, n] : [n]));
+/** A release's own time, which is written in IST: "2026-12-24 01:55" -> "24 Dec 2026, 01:55 IST". */
+export function formatReleased(released: string): string {
+  const [date, time] = released.split(' ');
+  return time ? `${dateOnly(date)}, ${time} IST` : dateOnly(date);
 }
+
+/** Shorter names where the section heading is too long for a label. */
+export const typeLabel = (type: string) => (type === 'Data changes on production' ? 'Data' : type);

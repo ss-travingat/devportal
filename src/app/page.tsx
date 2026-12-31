@@ -1,5 +1,5 @@
 import { loadChangelog } from "@/lib/changelog";
-import { formatReleased } from "@/components/changelog/parts";
+import { formatReleased } from "@/lib/changelog-filter";
 import { HomeView } from "./HomeView";
 
 export default function HomePage() {

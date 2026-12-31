@@ -1,10 +1,9 @@
 "use client";
 
-import { ChevronRight, CircleAlert, CreditCard, History, type LucideIcon } from "lucide-react";
-import Link from "next/link";
+import { CircleAlert, CreditCard, History, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useMediaEnv } from "@/components/media-engine/MediaEnvToggle";
-import { Page, PageHeader, ServerNotice, Totals } from "@/components/ui";
+import { LinkList, LinkRow, Page, PageHeader, ServerNotice, Totals } from "@/components/ui";
 import { Button, Spinner, Text } from "@/design-system";
 import { inDays, money } from "@/lib/renewals";
 import styles from "./home.module.css";
@@ -71,7 +70,7 @@ export function HomeView({ release }: { release?: LatestRelease }) {
 
           {release && (
             <Section id="release" title="Latest release">
-              <Row href={release.href} icon={History} title={release.version} what={release.summary} value={release.released} quiet />
+              <LinkRow href={release.href} icon={History} title={release.version} what={release.summary} detail={release.released} />
             </Section>
           )}
         </div>
@@ -96,63 +95,25 @@ function Section({ id, title, children }: { id: string; title: string; children:
   return (
     <section aria-labelledby={id} className={styles.section}>
       <Heading id={id}>{title}</Heading>
-      <ul className={styles.list}>{children}</ul>
+      <LinkList>{children}</LinkList>
     </section>
   );
 }
 
-function Row({
-  href,
-  icon: Icon,
-  title,
-  what,
-  value,
-  none = "Couldn't load",
-  loading = false,
-  quiet = false,
-}: {
-  href: string;
-  icon: LucideIcon;
-  title: string;
-  what: string;
-  /** What it says at the end. */
-  value?: string | number | null;
-  /** Said instead when there is no value. */
-  none?: string;
-  loading?: boolean;
-  /** The value is a detail, not the point of the row. */
-  quiet?: boolean;
-}) {
-  return (
-    <li>
-      <Link href={href} className={styles.row}>
-        <Icon size={20} className={styles.icon} aria-hidden />
-        <span className={styles.words}>
-          <Text as="span" variant="text-md" weight="medium">
-            {title}
-          </Text>
-          <Text as="span" variant="text-sm" color="color-white-400">
-            {what}
-          </Text>
-          {value && quiet && (
-            <Text as="span" variant="text-sm" color="color-white-400">
-              {value}
-            </Text>
-          )}
-        </span>
-        {loading ? (
-          <Spinner size={16} color="color-white-400" label={`Loading ${title}`} />
-        ) : quiet ? null : value ? (
-          <Text as="span" variant="text-md" weight="semibold">
-            {value}
-          </Text>
-        ) : (
-          <Text as="span" variant="text-sm" color="color-white-400">
-            {none}
-          </Text>
-        )}
-        <ChevronRight size={18} className={styles.icon} aria-hidden />
-      </Link>
-    </li>
+/** What a row says at its end: the value, or what is said when there is none. */
+function End({ title, value, none = "Couldn't load", loading }: { title: string; value?: string | number | null; none?: string; loading?: boolean }) {
+  if (loading) return <Spinner size={16} color="color-white-400" label={`Loading ${title}`} />;
+  return value ? (
+    <Text as="span" variant="text-md" weight="semibold">
+      {value}
+    </Text>
+  ) : (
+    <Text as="span" variant="text-sm" color="color-white-400">
+      {none}
+    </Text>
   );
+}
+
+function Row({ value, none, loading, ...row }: { href: string; icon: LucideIcon; title: string; what: string; value?: string | number | null; none?: string; loading?: boolean }) {
+  return <LinkRow {...row} end={<End title={row.title} value={value} none={none} loading={loading} />} />;
 }

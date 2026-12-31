@@ -6,7 +6,7 @@
  * Menu, OtpInput, page, Pagination, SidePanel, StatusTag, toasts, Totals, useIsPhone, useListAddress. A fix to one of
  * them belongs in both.
  *
- * Only here: dateTime, ServerSwitch, status, UploadArea, and in ./doc the parts for documents. Import those from
+ * Only here: dateTime, LinkList, ServerSwitch, status, UploadArea, and in ./doc the parts for documents. Import those from
  * "@/components/ui/doc": they bring the Markdown reader with them.
  */
 export * from "./ConfirmDialog";
@@ -15,6 +15,7 @@ export * from "./dateTime";
 export * from "./Details";
 export * from "./fields";
 export * from "./FilterTabs";
+export * from "./LinkList";
 export * from "./Menu";
 export * from "./OtpInput";
 export * from "./page";

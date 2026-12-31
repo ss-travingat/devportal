@@ -33,13 +33,21 @@
   outline-offset: -3px;
 }
 .drawing {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: var(--space-4);
   transition: transform 120ms ease-out;
 }
 .canvas[data-held="true"] .drawing {
   transition: none;
 }
+/* As large as the frame allows, but not larger than it was drawn (Mermaid sets that as its max-width). */
 .drawing svg {
-  max-width: none;
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0 auto;
 }
 .tools {
   position: absolute;

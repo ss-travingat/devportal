@@ -44,8 +44,8 @@ describe("DocText", () => {
 
   it("hands diagrams over and keeps other code as it is", () => {
     const diagram = vi.fn(() => <p>drawn</p>);
-    const { container } = render(<DocText diagram={diagram}>{"```mermaid\ngraph LR\nA --> B\n```\n\n```bash\nls <dir>\n```"}</DocText>);
-    expect(diagram).toHaveBeenCalledWith("graph LR\nA --> B");
+    const { container } = render(<DocText diagram={diagram}>{"## Steps\n\n```mermaid\ngraph LR\nA --> B\n```\n\n```bash\nls <dir>\n```"}</DocText>);
+    expect(diagram).toHaveBeenCalledWith("graph LR\nA --> B", "Steps");
     expect(container.querySelectorAll("pre")).toHaveLength(1);
     expect(container.querySelector("pre")).toHaveTextContent("ls <dir>");
   });

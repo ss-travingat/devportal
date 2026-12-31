@@ -9,6 +9,10 @@ import { describe, expect, it } from "vitest";
 const REBUILT = [
   "src/components/ui",
   "src/components/shell",
+  "src/components/docs",
+  "src/components/changelog",
+  "src/app/tech-docs",
+  "src/app/changelog",
   "src/app/ui-parts",
   "src/app/login",
   "src/app/page.tsx",

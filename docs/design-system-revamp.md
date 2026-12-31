@@ -1,6 +1,6 @@
 # Devportal revamp: audit, plan and implementation plan
 
-1 January 2027. **Status:** Phases 0 to 2 are built. Phases 3 to 7 have not started.
+1 January 2027. **Status:** Phases 0 to 3 are built. Phases 4 to 7 have not started.
 
 **Goal:** rebuild every devportal screen with the Travingat design system, fix the UX, and remove the AI-generated look, as we did in admin. What the team can do, the page addresses and the API calls stay the same.
 
@@ -190,9 +190,9 @@ No current page changed: 57 pictures of every page at three sizes are identical 
 
 ## Phase 3: Docs and changelog
 
-- [ ] Document reader, contents list and diagrams
-- [ ] Tech docs list, with search inside the documents
-- [ ] Changelog list and release pages
+- [x] Document reader, contents list and diagrams. Phones get a contents list too
+- [x] Tech docs list, with search inside the documents. The search is kept in the address
+- [x] Changelog list and release pages
 
 ## Phase 4: Services
 

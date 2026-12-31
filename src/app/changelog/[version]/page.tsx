@@ -1,89 +1,78 @@
-import type { Metadata } from 'next';
-import { Suspense } from 'react';
-import Link from 'next/link';
-import { notFound } from 'next/navigation';
-import { ArrowLeft, ArrowRight } from 'lucide-react';
-import MarkdownViewer from '@/components/MarkdownViewer';
-import ScrollToHash from '@/components/changelog/ScrollToHash';
-import { EntryCard, RepoCommits, formatReleased } from '@/components/changelog/parts';
-import { loadChangelog } from '@/lib/changelog';
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { Commits, Entry } from "@/components/changelog/parts";
+import styles from "@/components/changelog/changelog.module.css";
+import { DocLayout } from "@/components/docs/DocLayout";
+import { DocText } from "@/components/ui/doc/DocText";
+import { Text } from "@/design-system";
+import { loadChangelog } from "@/lib/changelog";
+import { formatReleased } from "@/lib/changelog-filter";
+import type { Release } from "@/types/changelog";
 
 type Props = { params: Promise<{ version: string }> };
 
 export function generateStaticParams() {
   const { releases, unreleased } = loadChangelog();
-  return [unreleased, ...releases].map((r) => ({ version: r.slug }));
+  return [unreleased, ...releases].map(({ slug }) => ({ version: slug }));
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { version } = await params;
-  return { title: `${version === 'unreleased' ? 'Unreleased' : version} - Changelog - Devportal` };
+  return { title: `${version === "unreleased" ? "Unreleased" : version} - Changelog - Devportal` };
 }
 
-async function ReleaseContent({ params }: Props) {
+/** Not the id of a change, which can have the same words. */
+const sectionId = (i: number) => `section-${i + 1}`;
+
+async function ReleaseText({ params }: Props) {
   const { version } = await params;
   const { releases, unreleased } = loadChangelog();
-  const index = releases.findIndex((r) => r.slug === version);
-  const isUnreleased = version === 'unreleased';
-  const release = isUnreleased ? unreleased : releases[index];
+  const waiting = version === "unreleased";
+  const index = releases.findIndex(({ slug }) => slug === version);
+  const release = waiting ? unreleased : releases[index];
   if (!release) notFound();
-
-  const newer = index > 0 ? releases[index - 1] : undefined;
-  const older = releases[index + 1]; // for Unreleased (index -1) this is the latest release
+  const link = (label: string, to?: Release) => to && { href: `/changelog/${to.slug}`, label, title: to.version };
 
   return (
-    <>
-      <ScrollToHash />
-      <h1 className="text-[22px] font-bold tracking-tight text-white">{release.version}</h1>
-      <p className="text-[13px] text-white/60 mt-1 mb-3">
-        {isUnreleased ? 'On main and the dev server, not yet in production.' : formatReleased(release.released)}
-      </p>
-      <RepoCommits release={release} />
-      {release.intro && (
-        <div className="mt-5">
-          <MarkdownViewer content={release.intro} />
-        </div>
-      )}
-      {release.sections.length === 0 && (
-        <p className="mt-6 text-[13px] text-white/60">Nothing is waiting for the next release.</p>
-      )}
-
-      {release.sections.map((section) => (
-        <section key={section.name} className="mt-8">
-          <h2 className="text-[17px] font-semibold text-white mb-3">{section.name}</h2>
-          {section.intro && <MarkdownViewer content={section.intro} />}
-          <div className="space-y-4">
-            {section.entries.map((entry) => (
-              <EntryCard key={entry.id} entry={entry} unreleased={isUnreleased} />
-            ))}
-          </div>
+    <DocLayout
+      back={{ href: waiting ? "/changelog?tab=unreleased" : "/changelog", label: "All releases" }}
+      title={release.version}
+      description={waiting ? "On main and the dev server, not in production yet." : formatReleased(release.released)}
+      details={<Commits release={release} />}
+      headings={release.sections.flatMap((section, i) => [
+        { level: 2, text: section.name, id: sectionId(i) },
+        ...section.entries.map(({ title, id }) => ({ level: 3, text: title, id })),
+      ])}
+      previous={index > 0 ? link("Newer", releases[index - 1]) : undefined}
+      // For Unreleased (index -1) this is the latest release.
+      next={link("Older", releases[index + 1])}
+    >
+      {release.intro && <DocText>{release.intro}</DocText>}
+      {release.sections.length === 0 && <Text color="color-white-300">Nothing is waiting for the next release.</Text>}
+      {release.sections.map((section, i) => (
+        <section key={section.name} aria-labelledby={sectionId(i)} className={styles.section}>
+          <Text as="h2" variant="h6">
+            <span id={sectionId(i)} className={styles.anchor}>
+              {section.name}
+            </span>
+          </Text>
+          {section.intro && <DocText>{section.intro}</DocText>}
+          {section.entries.map((entry) => (
+            <Entry key={entry.id} entry={entry} unreleased={waiting}>
+              <DocText>{entry.body}</DocText>
+            </Entry>
+          ))}
         </section>
       ))}
-
-      <nav aria-label="Other releases" className="flex justify-between gap-4 mt-10 pt-5 border-t border-zinc-800/60 text-[13px]">
-        {newer ? (
-          <Link href={`/changelog/${newer.slug}`} className="inline-flex items-center gap-1.5 text-white/70 hover:text-white">
-            <ArrowLeft className="w-3.5 h-3.5" /> Newer: {newer.version}
-          </Link>
-        ) : (
-          <span />
-        )}
-        {older && (
-          <Link href={`/changelog/${older.slug}`} className="inline-flex items-center gap-1.5 text-white/70 hover:text-white">
-            Older: {older.version} <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
-        )}
-      </nav>
-    </>
+    </DocLayout>
   );
 }
 
 export default function ReleasePage({ params }: Props) {
   return (
-    <div className="px-4 sm:px-8 py-8 max-w-[900px] w-full">
-      <Suspense fallback={<p className="py-16 text-center text-white/40 text-[13px]">Loading release...</p>}>
-        <ReleaseContent params={params} />
-      </Suspense>
-    </div>
+    <Suspense>
+      <ReleaseText params={params} />
+    </Suspense>
   );
 }

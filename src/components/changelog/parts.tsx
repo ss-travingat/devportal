@@ -1,85 +1,55 @@
-import Link from 'next/link';
-import MarkdownViewer from '@/components/MarkdownViewer';
-import { REPOS, type ChangelogEntry, type Release } from '@/types/changelog';
+"use client";
 
-const TYPE_STYLE: Record<string, string> = {
-  New: 'text-emerald-300 bg-emerald-500/10 border-emerald-500/30',
-  Changed: 'text-sky-300 bg-sky-500/10 border-sky-500/30',
-  Fixed: 'text-amber-300 bg-amber-500/10 border-amber-500/30',
-  'Data changes on production': 'text-violet-300 bg-violet-500/10 border-violet-500/30',
-};
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { Tag, Text } from "@/design-system";
+import { typeLabel } from "@/lib/changelog-filter";
+import { REPOS, type ChangelogEntry, type Release } from "@/types/changelog";
+import styles from "./changelog.module.css";
 
-/** Shorter names where the section heading is too long for a badge. */
-export const typeLabel = (type: string) => (type === 'Data changes on production' ? 'Data' : type);
-
-export function TypeBadge({ type }: { type: string }) {
+/** The parts of Travingat a change is about. Each leads to the other changes to it. */
+export function Features({ tags, unreleased = false }: { tags: string[]; unreleased?: boolean }) {
+  if (!tags.length) return null;
   return (
-    <span
-      className={`inline-block shrink-0 whitespace-nowrap text-[11px] font-medium px-2 py-0.5 rounded-md border ${
-        TYPE_STYLE[type] ?? 'text-zinc-300 bg-zinc-800/60 border-zinc-700/60'
-      }`}
-    >
-      {typeLabel(type)}
-    </span>
-  );
-}
-
-const TAG = 'inline-block text-[11px] px-2 py-0.5 rounded-full border border-zinc-700/60 bg-zinc-800/40 text-white/70';
-
-/** Feature tags. Each one opens the changelog filtered by it. */
-export function Tags({ tags, unreleased = false }: { tags: string[]; unreleased?: boolean }) {
-  return (
-    <ul aria-label="Features" className="flex flex-wrap gap-1.5">
+    <ul aria-label="Features" className={styles.features}>
       {tags.map((tag) => (
         <li key={tag}>
-          <Link
-            href={`/changelog?${unreleased ? 'tab=unreleased&' : ''}tag=${encodeURIComponent(tag)}`}
-            className={`${TAG} hover:text-white hover:border-zinc-500 transition-colors`}
-          >
-            {tag}
-          </Link>
+          <Link href={`/changelog?${unreleased ? "tab=unreleased&" : ""}tag=${encodeURIComponent(tag)}`}>{tag}</Link>
         </li>
       ))}
     </ul>
   );
 }
 
-export function RepoCommits({ release }: { release: Release }) {
+/** Which commit of each repo went live. */
+export function Commits({ release }: { release: Release }) {
+  const repos = REPOS.filter((repo) => release.commits[repo]);
+  if (!repos.length) return null;
   return (
-    <ul aria-label="Released commits" className="flex flex-wrap gap-1.5">
-      {REPOS.filter((r) => release.commits[r]).map((repo) => (
-        <li key={repo} className="text-[11px] px-2 py-0.5 rounded-md border border-zinc-800 bg-zinc-900/60 text-white/60">
-          {repo} <span className="font-mono text-white/80">{release.commits[repo]}</span>
+    <ul aria-label="Released commits" className={styles.commits}>
+      {repos.map((repo) => (
+        <li key={repo}>
+          {repo} <code>{release.commits[repo]}</code>
         </li>
       ))}
     </ul>
   );
 }
 
-/** "2026-12-24 01:55" -> "24 Dec 2026, 01:55 IST". */
-export function formatReleased(released: string): string {
-  const [date, time] = released.split(' ');
-  const [y, m, d] = date.split('-').map(Number);
-  const month = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1];
-  return month ? `${d} ${month} ${y}${time ? `, ${time} IST` : ''}` : released;
-}
-
-/** One change in full. */
-export function EntryCard({ entry, unreleased }: { entry: ChangelogEntry; unreleased?: boolean }) {
+/** One change in full. Its text comes as children. */
+export function Entry({ entry, unreleased, as = "h3", children }: { entry: ChangelogEntry; unreleased?: boolean; as?: "h2" | "h3"; children: ReactNode }) {
   return (
-    <article id={entry.id} className="scroll-mt-20 rounded-xl border border-zinc-800/60 bg-zinc-900/30 p-5 target:border-zinc-500">
-      <div className="flex items-start justify-between gap-3 mb-2">
-        <h3 className="min-w-0 text-[15px] font-semibold text-white break-words">{entry.title}</h3>
-        <TypeBadge type={entry.type} />
+    <article id={entry.id} className={styles.entry}>
+      <div className={styles.entryTop}>
+        <Text as={as} variant="text-lg" weight="semibold">
+          {entry.title}
+        </Text>
+        <span className={styles.type}>
+          <Tag label={typeLabel(entry.type)} size="sm" />
+        </span>
       </div>
-      <div className="[&_p:last-child]:mb-0 break-words">
-        <MarkdownViewer content={entry.body} />
-      </div>
-      {entry.tags.length > 0 && (
-        <div className="mt-4">
-          <Tags tags={entry.tags} unreleased={unreleased} />
-        </div>
-      )}
+      {children}
+      <Features tags={entry.tags} unreleased={unreleased} />
     </article>
   );
 }
