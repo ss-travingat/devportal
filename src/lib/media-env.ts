@@ -1,6 +1,6 @@
 // Which backend the Media Engine pages (Media Engine, Image Optimizer, asset
 // detail) and the Framer component previews talk to. Chosen with
-// <MediaEnvToggle>, kept in a cookie so the Next.js API routes see it too.
+// <ServerSwitch>, kept in a cookie so the Next.js API routes see it too.
 // Everything else (sign-in, session check, Service Payments) always uses
 // production.
 

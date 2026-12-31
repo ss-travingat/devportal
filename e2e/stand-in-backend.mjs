@@ -16,6 +16,10 @@ const list = (length, make) => Array.from({ length }, (_, i) => make(i));
 
 const FILES = ["kyoto-temple-morning.jpg", "IMG_2041.HEIC", "ladakh-road.png", "santorini.jpg", "goa-beach.jpg", "reel-final.mp4"];
 const isVideo = (i) => i % 6 === 5;
+/** A drawn landscape, so pictures show without a network. */
+const picture = (i, width = 1200, height = 900) =>
+  `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 4 3"><rect width="4" height="3" fill="hsl(${(i * 47) % 360} 40% 62%)"/><path d="M0 3V2l1.2-1 1 .9.8-.6L4 2.2V3z" fill="hsl(${(i * 47 + 30) % 360} 35% 30%)"/></svg>`)}`;
+const thumbnails = (i) => (isVideo(i) || i % 5 === 3 ? [] : [720, 144].map((size) => ({ size, file_size: size * 60, width: size, height: size * 0.75, quality: 70, url: picture(i, size, size * 0.75) })));
 
 const job = (i) => ({
   id: `3f9c1a2b-77aa-4c1e-9f0${i % 10}-aa11bb22cc${String(i).padStart(2, "0")}`,
@@ -32,8 +36,13 @@ const job = (i) => ({
   completed_at: ago(i * 7 - 1),
   created_at: ago(i * 7 + 1),
   error_message: i % 5 === 3 ? "HeadObject: 404 Not Found" : null,
-  logs: [{ stage: "Start", message: "Job started", timestamp: ago(i * 7) }],
-  thumbnails: [],
+  logs: [
+    { stage: "Start", message: "Job started", timestamp: ago(i * 7) },
+    { stage: "Download", message: `Downloaded uploads/2027/01/${FILES[i % 6]} (4.0 MB)`, timestamp: ago(i * 7 - 0.1) },
+    ...(i % 5 === 3 ? [{ stage: "Error", message: "HeadObject: 404 Not Found", timestamp: ago(i * 7 - 0.2) }] : [{ stage: "Thumbnails", message: "Generated 720 and 144", timestamp: ago(i * 7 - 0.3) }]),
+  ],
+  media_url: isVideo(i) || i % 5 === 3 ? null : picture(i),
+  thumbnails: thumbnails(i),
 });
 
 const asset = (i, changes = {}) => ({
@@ -43,9 +52,11 @@ const asset = (i, changes = {}) => ({
   created_at: ago(i * 60),
   deleted_at: null,
   delete_reason: null,
-  original: { filename: FILES[i % 6], content_type: "image/jpeg", size: 4_200_000, width: 4032, height: 3024, url: null },
-  optimized: { url: null, file_size: 420_000, width: 2048, height: 1536 },
-  thumbnails: [],
+  original: { filename: FILES[i % 6], content_type: "image/jpeg", size: 4_200_000, width: 4032, height: 3024, url: isVideo(i) ? null : picture(i) },
+  optimized: i % 5 === 3 ? null : { url: isVideo(i) ? null : picture(i), content_type: "image/avif", file_size: 420_000, width: 2048, height: 1536, quality: 82 },
+  blurhash: "LEHV6nWB2yk8pyo0adR*.7kCMdnj",
+  completed_at: ago(i * 60 - 1),
+  thumbnails: thumbnails(i),
   jobs: [job(i)],
   ...changes,
 });
@@ -171,7 +182,7 @@ const BIN_PAGE = 20;
 /** Any cookie value but this one is a signed-in admin. The code that signs in is 123456. */
 export const REFUSED_SESSION = "expired";
 let state;
-const reset = () => (state = { down: false, calls: [], bin: list(21, binned), services: SERVICES });
+const reset = () => (state = { down: false, calls: [], bin: list(21, binned), services: SERVICES, unused: ORPHANS.orphans, scans: 1 });
 reset();
 
 const page = (results, count = results.length * 8) => ({ count, next: null, previous: null, results });
@@ -183,8 +194,14 @@ function read(path, query) {
     return page(state.bin.slice(from, from + BIN_PAGE), state.bin.length);
   }
   if (path.includes("benchmarks")) return BENCHMARKS;
-  if (path.includes("/media/queue")) return page(list(12, job));
-  if (path.includes("orphans")) return ORPHANS;
+  if (path.includes("/media/queue")) {
+    const [status, search] = [query.get("status"), query.get("search")];
+    const jobs = list(12, job).filter((one) => (!status || one.status === status) && (!search || one.media_filename.includes(search)));
+    return page(jobs, status || search ? jobs.length : undefined);
+  }
+  if (path.includes("orphans"))
+    // Deleting makes the backend forget its scan until the next one.
+    return state.scans ? { ...ORPHANS, orphans: state.unused, totalOrphaned: state.unused.length, totalOrphanedBytes: state.unused.reduce((sum, { size }) => sum + size, 0), scannedAt: ago(30 - state.scans) } : { pending: true };
   if (path.includes("service-payments")) return state.services;
   if (path.includes("uploads")) return { total: 4, uploads: list(4, upload) };
   const one = path.match(/^\/api\/media\/m(\d+)/);
@@ -206,14 +223,24 @@ function change(method, path, body) {
     state.services = id ? state.services.map((one) => (one.id === id ? subscription : one)) : [subscription, ...state.services];
     return { subscription };
   }
+  if (path.includes("orphans")) {
+    if (method === "POST") {
+      state.scans += 1;
+      return { queued: true };
+    }
+    const { keys } = JSON.parse(body);
+    state.unused = state.unused.filter(({ key }) => !keys.includes(key));
+    state.scans = 0;
+    return { deleted_count: keys.length, skipped_referenced: 0 };
+  }
   if (path.includes("empty_recycle")) {
     const count = state.bin.length;
     state.bin = [];
     return { status: `Successfully deleted ${count} items` };
   }
-  if (path.includes("hard_delete")) state.bin.shift();
+  if (/hard_delete|\/restore/.test(path)) state.bin = state.bin.filter(({ id }) => !path.includes(`/${id}/`));
   if (method === "DELETE") return null;
-  return { status: "success", jobs_purged: 14, assets_purged: 2 };
+  return { status: "success", jobs_purged: 14, assets_purged: 2, count: 14, reconciled_success: 1, marked_failed: 2 };
 }
 
 const server = http.createServer((request, response) => {

@@ -17,25 +17,14 @@ export const test = base.extend<{ signedIn: Page }>({
     await backend.reset();
     await page.context().addCookies([{ name: "admin_session", value: "signed-in", url: baseURL! }]);
     const crashes: string[] = [];
-    page.on("pageerror", (error) => crashes.push(error.message));
+    // Safari also reports a request of Next.js's own development tools that was cut off by going to another page.
+    page.on("pageerror", (error) => error.message.includes("/__nextjs_") || crashes.push(error.message));
     await run(page);
     expect(crashes).toEqual([]);
   },
 });
 
 export { expect };
-
-/** Presses something that asks first, answers it, and gives back the question. */
-export async function answer(page: Page, press: () => Promise<void>, yes: boolean): Promise<string> {
-  let question = "";
-  page.once("dialog", async (dialog) => {
-    question = dialog.message();
-    await (yes ? dialog.accept() : dialog.dismiss());
-  });
-  await press();
-  await expect.poll(() => question).not.toBe("");
-  return question;
-}
 
 export const fitsTheScreen = (page: Page) =>
   expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "no sideways scrolling").toBe(true);

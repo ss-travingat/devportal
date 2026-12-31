@@ -1,29 +1,13 @@
 'use client';
 
-import React, { useSyncExternalStore } from 'react';
+import React from 'react';
 import { FlaskConical, Server } from 'lucide-react';
-import { MEDIA_ENV_COOKIE, MediaEnv, parseMediaEnv } from '@/lib/media-env';
-
-function readMediaEnv(): MediaEnv {
-  if (typeof document === 'undefined') return 'prod';
-  const match = document.cookie.match(new RegExp(`(?:^|; )${MEDIA_ENV_COOKIE}=([^;]*)`));
-  return parseMediaEnv(match?.[1]);
-}
+import type { MediaEnv } from '@/lib/media-env';
+import { changeServer, useServer } from '@/lib/use-server';
 
 /** The environment the Media Engine pages currently show (client side). */
-export function useMediaEnv(): MediaEnv {
-  // The cookie only changes through setMediaEnv, which reloads the page.
-  return useSyncExternalStore(subscribeNever, readMediaEnv, () => 'prod');
-}
-
-const subscribeNever = () => () => {};
-
-function setMediaEnv(env: MediaEnv) {
-  const secure = window.location.protocol === 'https:' ? '; Secure' : '';
-  document.cookie = `${MEDIA_ENV_COOKIE}=${env}; Path=/; Max-Age=${60 * 60 * 24 * 30}; SameSite=Lax${secure}`;
-  // Every list, count and cached query belongs to the other server now.
-  window.location.reload();
-}
+export const useMediaEnv = useServer;
+const setMediaEnv = changeServer;
 
 /** Production / Dev switch for the Media Engine pages and the Framer component previews. */
 export default function MediaEnvToggle() {

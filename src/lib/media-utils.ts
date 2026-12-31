@@ -1,5 +1,10 @@
 import { EngineAsset } from '@/types/media';
 
+/** "4.2 MB". "" when it isn't known: the API also says 0 for a file it hasn't measured yet. */
+export function fileSize(bytes: number | null | undefined): string {
+  return bytes ? formatBytes(bytes, 1) : "";
+}
+
 export function formatBytes(bytes: number | null | undefined, decimals = 2): string {
   if (bytes === null || bytes === undefined || isNaN(bytes) || bytes === 0) {
     return '0 B';

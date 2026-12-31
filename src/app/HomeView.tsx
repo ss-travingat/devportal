@@ -2,10 +2,10 @@
 
 import { CircleAlert, CreditCard, History, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { useMediaEnv } from "@/components/media-engine/MediaEnvToggle";
 import { LinkList, LinkRow, Page, PageHeader, ServerNotice, Totals } from "@/components/ui";
 import { Button, Spinner, Text } from "@/design-system";
 import { inDays, money } from "@/lib/renewals";
+import { useServer } from "@/lib/use-server";
 import styles from "./home.module.css";
 import { RENEWS_WITHIN, useHome } from "./useHome";
 
@@ -18,7 +18,7 @@ export interface LatestRelease {
 
 export function HomeView({ release }: { release?: LatestRelease }) {
   const { failedJobs, renewals, totals, retry, retrying } = useHome();
-  const server = useMediaEnv();
+  const server = useServer();
 
   return (
     <div className="ds">
@@ -33,7 +33,7 @@ export function HomeView({ release }: { release?: LatestRelease }) {
           )}
           <Section id="attention" title="Needs attention">
             <Row
-              href="/media-engine"
+              href="/media-engine?status=FAILURE"
               icon={CircleAlert}
               title="Failed jobs"
               what="Photos and videos that couldn't be processed"

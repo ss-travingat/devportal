@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 /**
  * Search, filters and page of a list, kept in the address (?q=…&page=…), so any view can be linked to. Without a request:
@@ -25,17 +25,22 @@ export function useAddress() {
 
 /**
  * The text in a search box whose value is kept in the address. The address follows a moment after each key, so the box
- * keeps its own text and only takes the address's when that was changed by something else, such as a link.
+ * keeps its own text while the address catches up, and takes the address's when something else changed it, such as a link.
+ *
+ * Nothing is set while drawing: React may throw that drawing away but still build on what it set, and letters got lost.
  */
 export function useSearchText(q: string, change: (q: string) => void): [string, (text: string) => void] {
-  const [box, setBox] = useState({ text: q, q, sent: [] as string[] });
-  if (box.q !== q) {
-    const own = box.sent.lastIndexOf(q);
-    setBox(own < 0 ? { text: q, q, sent: [] } : { ...box, q, sent: q === box.text ? [] : box.sent.slice(own + 1) });
-  }
-  const type = (text: string) => {
-    setBox((before) => ({ ...before, text, sent: [...before.sent, text] }));
-    change(text);
+  // behind: what the address may still say while it catches up.
+  const [typed, setTyped] = useState({ text: q, behind: [q] });
+  const text = typed.behind.includes(q) ? typed.text : q;
+  useEffect(() => {
+    // It has caught up. From now on any other value comes from somewhere else.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- draws nothing new: the text is the same
+    setTyped((now) => (now.text === q && now.behind.length > 1 ? { text: q, behind: [q] } : now));
+  }, [q]);
+  const type = (next: string) => {
+    setTyped((now) => ({ text: next, behind: [...(now.behind.includes(q) ? now.behind : [q]), next] }));
+    change(next);
   };
-  return [box.text, type];
+  return [text, type];
 }

@@ -1,6 +1,6 @@
 # Devportal revamp: audit, plan and implementation plan
 
-1 January 2027. **Status:** Phases 0 to 4 are built. Phases 5 to 7 have not started.
+1 January 2027. **Status:** Phases 0 to 5 are built. Phases 6 and 7 have not started.
 
 **Goal:** rebuild every devportal screen with the Travingat design system, fix the UX, and remove the AI-generated look, as we did in admin. What the team can do, the page addresses and the API calls stay the same.
 
@@ -201,10 +201,10 @@ No current page changed: 57 pictures of every page at three sizes are identical 
 
 ## Phase 5: Media engine
 
-- [ ] Page frame, totals, tabs in the address, production or dev switch
-- [ ] Queue, with its actions menu
-- [ ] Library and the shared file details
-- [ ] Recycle bin and Storage cleanup
+- [x] Page frame, totals, tabs in the address, production or dev switch
+- [x] Queue, with its actions menu
+- [x] Library and the shared file details
+- [x] Recycle bin and Storage cleanup
 
 This is the largest phase and the only one that can delete files, so it comes after the parts have been proven on the other pages. How files are uploaded, processed and deleted is not rewritten; only what is drawn around it changes.
 

@@ -1,0 +1,289 @@
+.top {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.top + * {
+  margin-top: var(--page-space-6);
+}
+.summary {
+  margin-top: var(--space-3);
+}
+.back {
+  margin-bottom: var(--space-4);
+}
+.tabs {
+  margin-bottom: var(--page-space-4);
+}
+.stale {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-danger-400);
+  border-radius: var(--radius-md);
+}
+.staleList {
+  margin-bottom: var(--space-4);
+}
+
+.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+  gap: var(--space-3);
+}
+.filters > :first-child {
+  grid-column: 1 / -1;
+}
+.under {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-6);
+  min-height: calc(36em / 16);
+  margin: var(--space-3) 0 var(--space-4);
+}
+.view {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.file {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.thumb {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-black-300);
+  color: var(--color-white-400);
+  overflow: hidden;
+}
+.name,
+.two {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+/* Not a part with a size of its own, so it takes the size of the cell's words. */
+.two,
+.none,
+.pick {
+  font-size: inherit !important;
+}
+.name span,
+.two span {
+  color: var(--color-white-400);
+  font-weight: var(--weight-regular);
+}
+.none {
+  color: var(--color-white-500);
+}
+.pick {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--color-black-300);
+  border-radius: var(--radius-lg);
+  background: var(--color-black-800);
+  overflow: hidden;
+}
+.picture {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-white-50);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.picture .thumb {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 0;
+}
+.picture:hover .cardName {
+  text-decoration: underline;
+}
+.picture:focus-visible {
+  outline: 2px solid var(--color-white-50);
+  outline-offset: -2px;
+  border-radius: var(--radius-lg);
+}
+.cardName {
+  padding: var(--space-3) var(--space-3) 0;
+  font-size: var(--font-size-text-sm);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.cardFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-1) var(--space-2) var(--space-3);
+}
+.cardFoot .two {
+  font-size: var(--font-size-text-xs) !important;
+}
+
+.speed {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-top: var(--page-space-10);
+}
+.columns {
+  display: grid;
+  gap: var(--page-space-6);
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.look {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.look + div {
+  margin-top: var(--space-6);
+}
+.preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 16rem;
+  border-radius: var(--radius-md);
+  background: var(--color-black-600);
+  text-align: center;
+  overflow: hidden;
+}
+.preview img,
+.preview video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.code {
+  font-family: var(--font-code);
+  overflow-wrap: anywhere;
+}
+.job {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.jobHead,
+.jobName {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.jobHead {
+  justify-content: space-between;
+}
+.log {
+  max-height: 16rem;
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-black-600);
+  color: var(--color-white-300);
+  font-family: var(--font-code);
+  font-size: var(--font-size-text-xs);
+  line-height: 1.6;
+  list-style: none;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.log strong {
+  color: var(--color-white-50);
+  font-weight: var(--weight-medium);
+}
+.log time {
+  color: var(--color-white-400);
+}
+.log:focus-visible {
+  outline: 2px solid var(--color-white-50);
+}
+.problem {
+  color: var(--color-danger-300);
+}
+.ownPage {
+  margin-top: var(--space-6);
+}
+
+@media (min-width: 48rem) {
+  .filters {
+    grid-template-columns: minmax(0, 2fr) repeat(auto-fit, minmax(9rem, 1fr));
+  }
+  .filters > :first-child {
+    grid-column: auto;
+  }
+}
+@media (min-width: 64rem) {
+  .columns {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+  .wide .details {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--page-space-10);
+    align-items: start;
+  }
+  .wide .look + div {
+    margin-top: 0;
+  }
+  .wide .preview {
+    height: 24rem;
+  }
+}
+@media (max-width: 47.99rem) {
+  /* So the list starts higher. */
+  .top .summary {
+    display: none;
+  }
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+  td .two {
+    align-items: flex-end;
+    text-align: right;
+  }
+}

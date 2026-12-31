@@ -1,14 +1,13 @@
-import React from 'react';
-import { Metadata } from 'next';
-import MediaEngineView from '@/components/media-engine/MediaEngineView';
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { MediaEngineView } from "@/components/media-engine/MediaEngineView";
 
-export const metadata: Metadata = {
-  title: 'Media Engine Console | Devportal',
-  description:
-    'Real-time image and video processing pipeline, Celery background queues, variant storage, and recycling console.',
-};
+export const metadata: Metadata = { title: "Media engine - Devportal" };
 
 export default function MediaEnginePage() {
-  return <MediaEngineView />;
+  return (
+    <Suspense>
+      <MediaEngineView />
+    </Suspense>
+  );
 }
-

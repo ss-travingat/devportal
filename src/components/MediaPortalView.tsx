@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import { MediaEngineUpload } from '@/types/media';
 import MediaLogsModal from './MediaLogsModal';
-import MediaEnvToggle, { MediaEnvBanner, useMediaEnv } from './media-engine/MediaEnvToggle';
+import MediaEnvToggle, { MediaEnvBanner, useMediaEnv } from './MediaEnvToggle';
 
 interface MediaPortalViewProps {
   initialUploads?: MediaEngineUpload[];

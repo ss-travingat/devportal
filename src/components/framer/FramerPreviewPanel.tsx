@@ -3,7 +3,7 @@
 import { useState, useSyncExternalStore } from 'react';
 import { RotateCcw } from 'lucide-react';
 import FramerPreview from './FramerPreview';
-import MediaEnvToggle, { MediaEnvBanner, useMediaEnv } from '@/components/media-engine/MediaEnvToggle';
+import MediaEnvToggle, { MediaEnvBanner, useMediaEnv } from '@/components/MediaEnvToggle';
 import { APP_URLS } from '@/lib/media-env';
 
 // The Production / Dev switch picks which copy of the app the preview talks to

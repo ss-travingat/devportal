@@ -16,8 +16,10 @@ test("Media Engine keeps the last numbers with a warning, and recovers by itself
 test("Media Engine, Home and Services say it when they open", async ({ signedIn: page }) => {
   await backend.down();
   await page.goto("/media-engine");
-  await expect(page.getByText("Media Engine Backend Unavailable")).toBeVisible();
-  await expect(page.getByText(/Total Assets|No queue jobs found/)).toHaveCount(0);
+  await expect(page.getByText("The queue couldn't be loaded")).toBeVisible();
+  await expect(page.getByText(/The queue is empty|0 jobs/)).toHaveCount(0);
+
+  await expect(page.locator("dd").filter({ hasText: /\d/ })).toHaveCount(0);
 
   await page.goto("/");
   await expect(page.getByRole("link", { name: /^Failed jobs/ })).toContainText("Couldn't load");
