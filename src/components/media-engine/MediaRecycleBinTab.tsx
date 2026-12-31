@@ -6,7 +6,6 @@ import { formatBytes, formatDate, get720pThumbnailUrl } from '@/lib/media-utils'
 import {
   Trash2,
   RotateCcw,
-  AlertTriangle,
   RefreshCw,
   Image as ImageIcon,
   Video,
@@ -17,6 +16,9 @@ interface MediaRecycleBinTabProps {
   items: EngineAsset[];
   loading: boolean;
   totalCount: number;
+  page: number;
+  pageSize: number;
+  onPageChange: (page: number) => void;
   onRestore: (assetId: string) => Promise<void>;
   onHardDelete: (assetId: string) => Promise<void>;
   onEmptyRecycleBin: () => Promise<void>;
@@ -29,6 +31,9 @@ export default function MediaRecycleBinTab({
   items,
   loading,
   totalCount,
+  page,
+  pageSize,
+  onPageChange,
   onRestore,
   onHardDelete,
   onEmptyRecycleBin,
@@ -36,6 +41,8 @@ export default function MediaRecycleBinTab({
   deletingId,
   isEmptying,
 }: MediaRecycleBinTabProps) {
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+
   return (
     <div className="space-y-4">
       {/* Recycle Bin Header / Notice */}
@@ -192,6 +199,34 @@ export default function MediaRecycleBinTab({
               )}
             </tbody>
           </table>
+        </div>
+
+        {/* Pagination Bar */}
+        <div className="p-3.5 bg-zinc-900/90 border-t border-zinc-800 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-400">
+          <div>
+            Showing <strong className="text-zinc-200">{items.length}</strong> of{' '}
+            <strong className="text-zinc-200">{totalCount}</strong> files
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => onPageChange(page - 1)}
+              disabled={page <= 1}
+              className="px-2.5 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white border border-zinc-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            >
+              Previous
+            </button>
+            <span className="font-mono text-zinc-400">
+              Page {page} of {totalPages}
+            </span>
+            <button
+              onClick={() => onPageChange(page + 1)}
+              disabled={page >= totalPages}
+              className="px-2.5 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white border border-zinc-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            >
+              Next
+            </button>
+          </div>
         </div>
       </div>
     </div>

@@ -1,6 +1,6 @@
 # Devportal revamp: audit, plan and implementation plan
 
-1 January 2027. **Status:** Waiting for approval. Nothing is built yet.
+1 January 2027. **Status:** Phase 0 is built. Phases 1 to 7 have not started.
 
 **Goal:** rebuild every devportal screen with the Travingat design system, fix the UX, and remove the AI-generated look, as we did in admin. What the team can do, the page addresses and the API calls stay the same.
 
@@ -163,12 +163,12 @@ So all work happens on the branch `feat/design-system-revamp`. You review each p
 
 Small fixes in the current design, merged to `main` on their own.
 
-- [ ] Cancelling a delete does nothing and says nothing
-- [ ] Ask before "Purge failed jobs" and before moving a file to the bin; say what is removed
-- [ ] Remove "All Systems Operational"; keep the link to the status page
-- [ ] Say when the backend can't be reached, on Media Engine, Home and Services
-- [ ] Correct the Media Moderation status, "15-min retention" and "Sync (10s)"
-- [ ] Page controls in the Recycle Bin
+- [x] Cancelling a delete does nothing and says nothing
+- [x] Ask before "Purge failed jobs" and before moving a file to the bin; say what is removed
+- [x] Remove "All Systems Operational"; keep the link to the status page
+- [x] Say when the backend can't be reached, on Media Engine, Home and Services
+- [x] Correct the Media Moderation status, "15-min retention" and "Sync (10s)"
+- [x] Page controls in the Recycle Bin
 
 ## Phase 1: Foundation
 

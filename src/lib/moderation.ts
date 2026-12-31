@@ -15,7 +15,7 @@ export interface ModerationPhase {
 }
 
 export const SUMMARY = [
-  { label: 'Moderation', value: 'Working on dev', note: 'It records results and blocks nothing by itself. Not on the live site yet' },
+  { label: 'Moderation', value: 'Live, recording only', note: 'On the live site since 29 December 2026 (v0.2). It records results and blocks nothing by itself' },
   { label: 'Service', value: 'Amazon Rekognition', note: 'Chosen after the test on 26 December 2026' },
   { label: 'Next', value: 'Trial on real uploads', note: 'At least 7 days on the live site, blocking nothing by itself' },
 ];
@@ -57,7 +57,7 @@ export const PHASES: ModerationPhase[] = [
     name: '3. Trial on real uploads',
     steps: [
       { title: 'See how nudity is handled', detail: 'The test had no explicit photos, so this has to be known before blocking.', status: 'next' },
-      { title: 'At least 7 days, blocking nothing', detail: 'Records what it would do, so the rules can be adjusted.', status: 'todo' },
+      { title: 'At least 7 days, blocking nothing', detail: 'Started on 29 December 2026. Records what it would do, so the rules can be adjusted.', status: 'next' },
     ],
   },
   {

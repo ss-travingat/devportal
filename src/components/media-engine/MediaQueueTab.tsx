@@ -222,11 +222,11 @@ export default function MediaQueueTab({
             <button
               onClick={onPurgeFailed}
               disabled={isPurgingFailed}
-              title="Purge all failed test/404 jobs and orphaned records permanently"
+              title="Delete every failed job and its logs, and broken file records"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-rose-600/20 hover:bg-rose-600/30 border border-rose-500/40 text-rose-300 hover:text-white rounded-lg text-xs font-semibold transition-all cursor-pointer disabled:opacity-50"
             >
               <Trash2 className={`w-3.5 h-3.5 ${isPurgingFailed ? 'animate-pulse' : ''}`} />
-              <span>{isPurgingFailed ? 'Purging...' : 'Purge Failed (404) Jobs'}</span>
+              <span>{isPurgingFailed ? 'Deleting...' : 'Delete All Failed'}</span>
             </button>
           )}
 

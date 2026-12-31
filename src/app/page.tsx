@@ -30,6 +30,7 @@ export default function HomePage() {
   const [docs, setDocs] = useState<DocMeta[]>([]);
   const [liveUploadsCount, setLiveUploadsCount] = useState<number | null>(null);
   const [engineStats, setEngineStats] = useState<EngineStats | null>(null);
+  const [engineDown, setEngineDown] = useState(false);
 
   useEffect(() => {
     fetch('/api/media-engine/stats')
@@ -37,8 +38,9 @@ export default function HomePage() {
       .then((data) => {
         // Offline fallbacks return zeros with is_offline: never show those as real numbers
         if (data && !data.is_offline && typeof data.total_media === 'number') setEngineStats(data);
+        else setEngineDown(true);
       })
-      .catch(() => {});
+      .catch(() => setEngineDown(true));
   }, []);
 
   useEffect(() => {
@@ -102,7 +104,7 @@ export default function HomePage() {
           <div className="text-[28px] font-bold text-white leading-none font-mono">
             {engineStats ? engineStats.total_media.toLocaleString() : '—'}
           </div>
-          <div className="text-[11px] text-white/40 mt-1.5">Total processed</div>
+          <div className="text-[11px] text-white/40 mt-1.5">{engineDown ? "Couldn't be loaded" : 'Total processed'}</div>
         </div>
 
         <div className="bg-zinc-900/50 border border-zinc-800/60 rounded-xl p-5">
@@ -113,18 +115,18 @@ export default function HomePage() {
           <div className="text-[28px] font-bold text-emerald-400 leading-none font-mono">
             {hasCompressionData ? `${engineStats.savings_pct}%` : '—'}
           </div>
-          <div className="text-[11px] text-white/40 mt-1.5">Average savings</div>
+          <div className="text-[11px] text-white/40 mt-1.5">{engineDown ? "Couldn't be loaded" : 'Average savings'}</div>
         </div>
 
         <div className="bg-zinc-900/50 border border-zinc-800/60 rounded-xl p-5">
           <div className="flex items-center justify-between mb-3">
-            <span className="text-[11px] font-semibold text-white uppercase tracking-[0.08em]">Live Uploads</span>
+            <span className="text-[11px] font-semibold text-white uppercase tracking-[0.08em]">Asset Uploads</span>
             <Upload className="w-3.5 h-3.5 text-white/40" />
           </div>
           <div className="text-[28px] font-bold text-white leading-none font-mono">
             {liveUploadsCount !== null ? liveUploadsCount.toLocaleString() : '—'}
           </div>
-          <div className="text-[11px] text-white/40 mt-1.5">15-min retention</div>
+          <div className="text-[11px] text-white/40 mt-1.5">Ready to use</div>
         </div>
 
         <div className="bg-zinc-900/50 border border-zinc-800/60 rounded-xl p-5">
@@ -158,9 +160,12 @@ export default function HomePage() {
                 <Cpu className="w-4 h-4 text-white" />
               </div>
               <div className="flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded-md border border-zinc-700/40 bg-zinc-800/40 text-white font-semibold">
-                  {engineStats ? `${engineStats.total_media.toLocaleString()} Assets` : 'Online'}
+                  {engineStats
+                    ? `${engineStats.total_media.toLocaleString()} Assets`
+                    : engineDown
+                      ? "Can't be reached"
+                      : 'Loading...'}
                 </span>
               </div>
             </div>
@@ -198,13 +203,13 @@ export default function HomePage() {
                 <Film className="w-4 h-4 text-white" />
               </div>
               <span className="text-[10px] font-mono px-2 py-0.5 rounded-md border border-zinc-700/40 bg-zinc-800/40 text-white">
-                {liveUploadsCount !== null ? `${liveUploadsCount} Live` : 'Live'}
+                {liveUploadsCount !== null ? `${liveUploadsCount} Ready` : 'Uploads'}
               </span>
             </div>
 
             <h2 className="text-[15px] font-semibold text-white mb-1.5">Media Portal</h2>
             <p className="text-[12px] text-white/60 leading-relaxed">
-              Upload and optimize images, configure thumbnails, monitor live retention tags, and download photos or packaged ZIPs.
+              Upload and optimize images, configure thumbnails, and download photos or packaged ZIPs.
             </p>
           </div>
 

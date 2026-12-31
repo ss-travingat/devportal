@@ -14,6 +14,8 @@ type DisplayCurrency = 'USD' | 'INR';
 export default function ServicePaymentsPage() {
   const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reload, setReload] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [currency, setCurrency] = useState<DisplayCurrency>('USD');
   const [usdToInr, setUsdToInr] = useState<number | null>(null);
@@ -33,9 +35,16 @@ export default function ServicePaymentsPage() {
         const res = await fetch('/api/subscriptions');
         if (!res.ok) throw new Error(`Failed to load subscriptions (${res.status})`);
         const data = await res.json();
-        if (isMounted && Array.isArray(data)) setSubscriptions(data);
+        if (!Array.isArray(data)) throw new Error('Unexpected answer from the backend');
+        if (isMounted) {
+          setSubscriptions(data);
+          setLoadFailed(false);
+        }
       } catch (err: unknown) {
-        if (isMounted) console.error('Failed to load subscriptions:', err);
+        if (isMounted) {
+          console.error('Failed to load subscriptions:', err);
+          setLoadFailed(true);
+        }
       } finally {
         if (isMounted) setIsLoading(false);
       }
@@ -60,7 +69,7 @@ export default function ServicePaymentsPage() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [reload]);
 
   const handleCreateOrUpdate = async (data: SubscriptionFormData, editId?: string) => {
     setErrorMessage(null);
@@ -207,6 +216,26 @@ export default function ServicePaymentsPage() {
         </div>
       )}
 
+      {loadFailed ? (
+        <div role="alert" className="p-4 bg-red-950/40 border border-red-800/80 rounded-md flex items-center justify-between gap-4 text-xs text-red-200">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
+            <span>The services couldn&apos;t be loaded. The backend may be down.</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setLoadFailed(false);
+              setIsLoading(true);
+              setReload((n) => n + 1);
+            }}
+            className="shrink-0 text-red-200 hover:text-white underline cursor-pointer"
+          >
+            Try again
+          </button>
+        </div>
+      ) : (
+        <>
       <SubscriptionMetrics subscriptions={subscriptions} currency={currency} usdToInr={usdToInr} />
 
       {isLoading && subscriptions.length === 0 ? (
@@ -222,6 +251,8 @@ export default function ServicePaymentsPage() {
           onDelete={handleDelete}
           onView={handleViewDetails}
         />
+      )}
+        </>
       )}
 
       <SubscriptionFormModal

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useCallback } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   EngineStats,
   EngineJob,
@@ -32,6 +32,17 @@ import {
   Radio,
 } from 'lucide-react';
 
+/**
+ * The JSON of a Media Engine call. When the backend can't be reached, the API routes answer
+ * zeros and empty lists marked `is_offline`: that is an error here, never real numbers.
+ */
+async function readJson(res: Response, fallback: string) {
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `${fallback} (${res.status})`);
+  if (data.is_offline) throw new Error("The backend can't be reached.");
+  return data;
+}
+
 type TabKey = 'queue' | 'assets' | 'recycle' | 'orphans' | 'benchmarks';
 
 export default function MediaEngineView() {
@@ -55,10 +66,13 @@ export default function MediaEngineView() {
   const [assetsSearch, setAssetsSearch] = useState('');
   const [assetsSort, setAssetsSort] = useState('-created_at');
 
+  // Recycle bin state
+  const [recyclePage, setRecyclePage] = useState(1);
+
   // Orphans state
   const [orphanResult, setOrphanResult] = useState<OrphanScanResult | null>(null);
 
-  // Auto-sync polling mode: 'live' (3s), 'normal' (10s), 'off'
+  // Auto-sync polling mode: 'live' (every 3 to 6 s), 'normal' (every 15 s), 'off'
   const [syncMode, setSyncMode] = useState<'live' | 'normal' | 'off'>('live');
 
   // Notification toast
@@ -96,12 +110,7 @@ export default function MediaEngineView() {
   } = useQuery<EngineStats>({
     queryKey: ['media-engine', 'stats'],
     queryFn: async () => {
-      const res = await fetch('/api/media-engine/stats');
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        throw new Error(body.error || `HTTP ${res.status}: Failed to load stats`);
-      }
-      return res.json();
+      return readJson(await fetch('/api/media-engine/stats'), 'Failed to load stats');
     },
     refetchInterval: syncMode === 'live' ? 5000 : syncMode === 'normal' ? 15000 : false,
   });
@@ -144,12 +153,7 @@ export default function MediaEngineView() {
       if (queueSearch) params.set('search', queueSearch);
       if (queueSort) params.set('ordering', queueSort);
 
-      const res = await fetch(`/api/media-engine/queue?${params.toString()}`);
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        throw new Error(body.error || `HTTP ${res.status}: Failed to load queue`);
-      }
-      return res.json();
+      return readJson(await fetch(`/api/media-engine/queue?${params.toString()}`), 'Failed to load queue');
     },
     refetchInterval: queueRefetchInterval,
   });
@@ -161,7 +165,13 @@ export default function MediaEngineView() {
     typeof queueData?.count === 'number' ? queueData.count : jobs.length;
 
   // ── 3. Query: Assets ────────────────────────────────────────────
-  const { data: assetsData, isLoading: isAssetsLoading } = useQuery({
+  const {
+    data: assetsData,
+    isLoading: isAssetsLoading,
+    isError: isAssetsError,
+    error: assetsError,
+    refetch: refetchAssets,
+  } = useQuery({
     queryKey: [
       'media-engine',
       'assets',
@@ -180,9 +190,7 @@ export default function MediaEngineView() {
       if (assetsSearch) params.set('search', assetsSearch);
       params.set('ordering', assetsSort);
 
-      const res = await fetch(`/api/media-engine/assets?${params.toString()}`);
-      if (!res.ok) throw new Error('Failed to load assets');
-      return res.json();
+      return readJson(await fetch(`/api/media-engine/assets?${params.toString()}`), 'Failed to load assets');
     },
   });
 
@@ -193,13 +201,20 @@ export default function MediaEngineView() {
     typeof assetsData?.count === 'number' ? assetsData.count : assets.length;
 
   // ── 4. Query: Recycle Bin ───────────────────────────────────────
-  const { data: recycleData, isLoading: isRecycleLoading } = useQuery({
-    queryKey: ['media-engine', 'recycle-bin'],
-    queryFn: async () => {
-      const res = await fetch('/api/media-engine/recycle-bin');
-      if (!res.ok) throw new Error('Failed to load recycle bin');
-      return res.json();
-    },
+  const {
+    data: recycleData,
+    isLoading: isRecycleLoading,
+    isError: isRecycleError,
+    error: recycleError,
+    refetch: refetchRecycle,
+  } = useQuery({
+    queryKey: ['media-engine', 'recycle-bin', recyclePage],
+    queryFn: async () =>
+      readJson(
+        await fetch(`/api/media-engine/recycle-bin?page=${recyclePage}&page_size=20`),
+        'Failed to load recycle bin'
+      ),
+    placeholderData: keepPreviousData,
   });
 
   const recycleItems: EngineAsset[] = Array.isArray(recycleData)
@@ -209,15 +224,24 @@ export default function MediaEngineView() {
     typeof recycleData?.count === 'number' ? recycleData.count : recycleItems.length;
 
   // ── 5. Query: Benchmarks ────────────────────────────────────────
-  const { data: benchmarksData, isLoading: isBenchmarksLoading } = useQuery<BenchmarkData>({
+  const {
+    data: benchmarksData,
+    isLoading: isBenchmarksLoading,
+    isError: isBenchmarksError,
+    error: benchmarksError,
+    refetch: refetchBenchmarks,
+  } = useQuery<BenchmarkData>({
     queryKey: ['media-engine', 'benchmarks'],
     queryFn: async () => {
-      const res = await fetch('/api/media-engine/benchmarks');
-      if (!res.ok) throw new Error('Failed to load benchmarks');
-      return res.json();
+      return readJson(await fetch('/api/media-engine/benchmarks'), 'Failed to load benchmarks');
     },
     enabled: activeTab === 'benchmarks',
   });
+
+  // The last file of the last page is gone: that page no longer exists.
+  const leaveEmptyRecyclePage = () => {
+    if (recycleItems.length <= 1) setRecyclePage((p) => Math.max(1, p - 1));
+  };
 
   // ── Mutations ───────────────────────────────────────────────────
 
@@ -320,7 +344,7 @@ export default function MediaEngineView() {
     onSuccess: (data) => {
       showFeedback(
         'success',
-        `Purged ${data.jobs_purged || 0} failed jobs and ${data.assets_purged || 0} orphaned test assets.`
+        `Deleted ${data.jobs_purged || 0} failed jobs and ${data.assets_purged || 0} broken file records.`
       );
       queryClient.invalidateQueries({ queryKey: ['media-engine'] });
     },
@@ -385,6 +409,7 @@ export default function MediaEngineView() {
     },
     onSuccess: () => {
       showFeedback('success', 'Asset restored successfully.');
+      leaveEmptyRecyclePage();
       queryClient.invalidateQueries({ queryKey: ['media-engine'] });
     },
     onError: (err: Error) => {
@@ -396,13 +421,6 @@ export default function MediaEngineView() {
   // Permanent hard delete
   const hardDeleteMutation = useMutation({
     mutationFn: async (assetId: string) => {
-      if (
-        !confirm(
-          'Are you sure you want to permanently delete this media file from storage? This cannot be undone.'
-        )
-      ) {
-        return;
-      }
       setDeletingId(assetId);
       const res = await fetch(`/api/media-engine/assets/${assetId}/hard-delete`, {
         method: 'DELETE',
@@ -413,6 +431,7 @@ export default function MediaEngineView() {
     },
     onSuccess: () => {
       showFeedback('success', 'Asset and variants permanently deleted.');
+      leaveEmptyRecyclePage();
       queryClient.invalidateQueries({ queryKey: ['media-engine'] });
     },
     onError: (err: Error) => {
@@ -424,13 +443,6 @@ export default function MediaEngineView() {
   // Empty recycle bin
   const emptyRecycleBinMutation = useMutation({
     mutationFn: async () => {
-      if (
-        !confirm(
-          'Are you sure you want to permanently purge all items in the recycle bin? All raw and optimized media will be deleted forever.'
-        )
-      ) {
-        return;
-      }
       const res = await fetch('/api/media-engine/recycle-bin', {
         method: 'DELETE',
       });
@@ -440,12 +452,53 @@ export default function MediaEngineView() {
     },
     onSuccess: (data) => {
       showFeedback('success', data.status || 'Recycle bin emptied successfully.');
+      setRecyclePage(1);
       queryClient.invalidateQueries({ queryKey: ['media-engine'] });
     },
     onError: (err: Error) => {
       showFeedback('error', err.message);
     },
   });
+
+  // ── Actions that ask first ──────────────────────────────────────
+  // The question comes before the mutation, so Cancel does nothing and reports nothing.
+
+  const server = mediaEnv === 'dev' ? 'the DEV server' : 'PRODUCTION';
+  const nameOf = (assetId: string) => {
+    const name = [selectedAsset, ...assets, ...recycleItems].find((a) => a?.id === assetId)?.original?.filename;
+    return name ? `"${name}"` : 'this file';
+  };
+
+  const purgeFailedJobs = async () => {
+    const question =
+      `Delete all failed jobs on ${server}?\n\n` +
+      'This removes every failed job with its logs, not only the ones on this page, and the records of broken files that have no finished version. This cannot be undone.';
+    if (confirm(question)) await purgeFailedMutation.mutateAsync();
+  };
+
+  const moveToRecycleBin = async (assetId: string) => {
+    const question =
+      `Move ${nameOf(assetId)} to the recycle bin on ${server}?\n\n` +
+      'You can restore it until it is permanently deleted from the bin.';
+    if (confirm(question)) await deleteAssetMutation.mutateAsync(assetId);
+  };
+
+  /** False when the person cancelled. */
+  const deletePermanently = async (assetId: string) => {
+    const question =
+      `Permanently delete ${nameOf(assetId)} from ${server}?\n\n` +
+      'The original and every version of it are deleted from storage. This cannot be undone.';
+    if (!confirm(question)) return false;
+    await hardDeleteMutation.mutateAsync(assetId);
+    return true;
+  };
+
+  const emptyRecycleBin = async () => {
+    const question =
+      `Permanently delete everything in the recycle bin on ${server} (${recycleTotalCount.toLocaleString()} files)?\n\n` +
+      'Originals and every version of them are deleted from storage. This cannot be undone. Photos held by a report are kept.';
+    if (confirm(question)) await emptyRecycleBinMutation.mutateAsync();
+  };
 
   // Scan unoptimized
   const scanUnoptimizedMutation = useMutation({
@@ -588,6 +641,24 @@ export default function MediaEngineView() {
     setIsDrawerOpen(true);
   };
 
+  // What the open tab shows, and whether it could be loaded. Storage cleanup reports its own errors.
+  const tabQueries: Partial<
+    Record<TabKey, { failed: boolean; hasData: boolean; error: Error | null; refetch: () => unknown }>
+  > = {
+    queue: { failed: isQueueError, hasData: !!queueData, error: queueError, refetch: refetchQueue },
+    assets: { failed: isAssetsError, hasData: !!assetsData, error: assetsError, refetch: refetchAssets },
+    recycle: { failed: isRecycleError, hasData: !!recycleData, error: recycleError, refetch: refetchRecycle },
+    benchmarks: {
+      failed: isBenchmarksError,
+      hasData: !!benchmarksData,
+      error: benchmarksError,
+      refetch: refetchBenchmarks,
+    },
+  };
+  const tab = tabQueries[activeTab];
+  const tabFailed = !!tab?.failed && !tab.hasData;
+  const unavailable = tab?.failed ? tab : isStatsError ? { error: statsError, hasData: !!stats } : null;
+
   return (
     <div className="space-y-8 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full" >
       <MediaEnvBanner />
@@ -616,7 +687,7 @@ export default function MediaEngineView() {
                 {syncMode === 'live'
                   ? 'Live Auto-Sync'
                   : syncMode === 'normal'
-                    ? 'Sync (10s)'
+                    ? 'Sync (15s)'
                     : 'Paused'}
               </span>
 
@@ -706,21 +777,22 @@ export default function MediaEngineView() {
 
         {/* Backend Communication Error Banner */}
         {
-          (isStatsError || isQueueError) && (
+          unavailable && (
             <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-200 flex items-center justify-between text-sm">
               <div className="flex items-center gap-2.5">
                 <AlertCircle className="w-5 h-5 text-red-400 shrink-0" />
                 <div>
                   <p className="font-semibold text-red-100">Media Engine Backend Unavailable</p>
                   <p className="text-xs text-red-300/80">
-                    {(statsError as Error)?.message || (queueError as Error)?.message || 'Failed to communicate with media engine backend API.'}
+                    {unavailable.error?.message || "The backend can't be reached."}{' '}
+                    {unavailable.hasData ? 'The numbers below may be out of date.' : 'Nothing is shown below until it answers.'}
                   </p>
                 </div>
               </div>
               <button
                 onClick={() => {
                   refetchStats();
-                  refetchQueue();
+                  tabQueries[activeTab]?.refetch();
                 }}
                 className="px-3 py-1.5 bg-red-500/20 hover:bg-red-500/30 text-red-200 rounded-lg text-xs font-semibold transition"
               >
@@ -731,7 +803,7 @@ export default function MediaEngineView() {
         }
 
         {/* Metrics Cards */}
-        <MediaMetricsCards stats={stats || null} loading={isStatsLoading} />
+        {(stats || isStatsLoading) && <MediaMetricsCards stats={stats || null} loading={isStatsLoading} />}
 
         {/* Main Navigation Tabs */}
         <div className="space-y-6">
@@ -763,7 +835,7 @@ export default function MediaEngineView() {
                 <Layers className="w-4 h-4" />
                 <span>Media Library</span>
                 <span className="text-[11px] font-mono text-zinc-500">
-                  ({(stats?.total_media || 0).toLocaleString()})
+                  {stats && `(${stats.total_media.toLocaleString()})`}
                 </span>
               </button>
 
@@ -813,7 +885,7 @@ export default function MediaEngineView() {
           </div>
 
           {/* Tab Content Panes */}
-          {activeTab === 'queue' && (
+          {activeTab === 'queue' && !tabFailed && (
             <MediaQueueTab
               jobs={jobs}
               loading={isQueueLoading}
@@ -851,9 +923,7 @@ export default function MediaEngineView() {
                 await reconcileStaleMutation.mutateAsync();
               }}
               isReconcilingStale={reconcileStaleMutation.isPending}
-              onPurgeFailed={async () => {
-                await purgeFailedMutation.mutateAsync();
-              }}
+              onPurgeFailed={purgeFailedJobs}
               isPurgingFailed={purgeFailedMutation.isPending}
               onDeleteJob={async (jobId) => {
                 await deleteJobMutation.mutateAsync(jobId);
@@ -865,7 +935,7 @@ export default function MediaEngineView() {
             />
           )}
 
-          {activeTab === 'assets' && (
+          {activeTab === 'assets' && !tabFailed && (
             <MediaAssetsTab
               assets={assets}
               loading={isAssetsLoading}
@@ -894,9 +964,7 @@ export default function MediaEngineView() {
                 setAssetsPage(1);
               }}
               onSelectAsset={handleSelectAsset}
-              onDeleteAsset={async (id) => {
-                await deleteAssetMutation.mutateAsync(id);
-              }}
+              onDeleteAsset={moveToRecycleBin}
               onReprocessAsset={async (id) => {
                 await reprocessAssetMutation.mutateAsync(id);
               }}
@@ -905,20 +973,21 @@ export default function MediaEngineView() {
             />
           )}
 
-          {activeTab === 'recycle' && (
+          {activeTab === 'recycle' && !tabFailed && (
             <MediaRecycleBinTab
               items={recycleItems}
               loading={isRecycleLoading}
               totalCount={recycleTotalCount}
+              page={recyclePage}
+              pageSize={20}
+              onPageChange={setRecyclePage}
               onRestore={async (id) => {
                 await restoreAssetMutation.mutateAsync(id);
               }}
               onHardDelete={async (id) => {
-                await hardDeleteMutation.mutateAsync(id);
+                await deletePermanently(id);
               }}
-              onEmptyRecycleBin={async () => {
-                await emptyRecycleBinMutation.mutateAsync();
-              }}
+              onEmptyRecycleBin={emptyRecycleBin}
               restoringId={restoringId}
               deletingId={deletingId}
               isEmptying={emptyRecycleBinMutation.isPending}
@@ -937,7 +1006,7 @@ export default function MediaEngineView() {
             />
           )}
 
-          {activeTab === 'benchmarks' && (
+          {activeTab === 'benchmarks' && !tabFailed && (
             <MediaBenchmarksTab
               data={benchmarksData || null}
               loading={isBenchmarksLoading}
@@ -965,12 +1034,8 @@ export default function MediaEngineView() {
           onReprocessAsset={async (assetId) => {
             await reprocessAssetMutation.mutateAsync(assetId);
           }}
-          onDeleteAsset={async (assetId) => {
-            await deleteAssetMutation.mutateAsync(assetId);
-          }}
           onHardDeleteAsset={async (assetId) => {
-            await hardDeleteMutation.mutateAsync(assetId);
-            setIsDrawerOpen(false);
+            if (await deletePermanently(assetId)) setIsDrawerOpen(false);
           }}
           isRetrying={retryJobMutation.isPending}
           isReprocessing={reprocessAssetMutation.isPending}

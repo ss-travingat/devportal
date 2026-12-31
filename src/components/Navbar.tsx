@@ -185,13 +185,6 @@ export default function Navbar() {
 
         {/* Bottom */}
         <div className="px-3 pb-4 pt-3 border-t border-zinc-800/40 flex flex-col gap-0.5 shrink-0">
-          <div
-            className="flex items-center gap-2 px-3 py-1.5 text-[11px] text-white/40 sidebar-collapsed:md:justify-center sidebar-collapsed:md:px-0"
-            title="All Systems Operational"
-          >
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0 animate-pulse" />
-            <span className={LABEL}>All Systems Operational</span>
-          </div>
           <button
             type="button"
             onClick={handleLogout}
