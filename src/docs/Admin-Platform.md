@@ -31,7 +31,7 @@ flowchart TD
 | **Profiles → Orphans** | R2 files no profile, card or user references |
 | **Users** | Registered accounts with their card and profile; sample accounts are not listed |
 | **Waitlist** | Every signup with its context and funnel status |
-| **Reports** | What people reported, sorted by deadline, and members' appeals (see [Reports and appeals](#9-reports-and-appeals)). Not released yet |
+| **Reports** | What people reported, sorted by deadline, and members' appeals (see [Reports and appeals](#9-reports-and-appeals)). |
 | **Recycle Bin** | Restore or permanently delete removed users, profiles and waitlist entries |
 | **Super Admin** | Super admins only: add admins, enable or disable accounts, remove super admin rights |
 
@@ -157,7 +157,7 @@ Files younger than 24 hours are never listed. Its delete action **permanently re
 
 ## 9. Reports and appeals
 
-*Built on 31 Dec 2026; not released yet.*
+*Released on 31 Dec 2026 in v0.3.*
 
 Visitors press **Report** on a photo, country, collection, profile or Explorer Card (no account needed). Nothing is automated: a person decides every report.
 
