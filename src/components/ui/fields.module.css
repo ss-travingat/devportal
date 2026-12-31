@@ -1,0 +1,189 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: calc(6em / 16);
+  min-width: 0;
+  width: 100%;
+}
+.label {
+  font-size: var(--font-size-text-sm);
+  font-weight: var(--weight-medium);
+  line-height: var(--line-height-text-sm);
+  color: var(--color-white-100);
+}
+.optional {
+  color: var(--color-white-400);
+  font-weight: var(--weight-regular);
+}
+.note {
+  margin: 0;
+  font-size: var(--font-size-text-xs);
+  line-height: var(--line-height-text-xs);
+  color: var(--color-white-400);
+}
+.error {
+  color: var(--color-danger-300);
+}
+
+/* The box keeps the text size around it; the words inside are 16px on phones (iPhones zoom in on smaller ones), 14px on desktop. */
+.control {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: calc(40em / 16);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-black-100);
+  border-radius: var(--radius-input);
+  background: var(--color-black-800);
+  color: var(--color-white-400);
+  transition: border-color 150ms;
+}
+.control:hover {
+  border-color: var(--color-white-600);
+}
+.control:focus-within {
+  border-color: var(--color-white-50);
+  box-shadow: 0 0 0 1px var(--color-white-50);
+}
+.control[data-invalid="true"] {
+  border-color: var(--color-danger-400);
+}
+.control[data-disabled="true"] {
+  border-color: var(--color-black-400);
+  background: var(--color-black-900);
+}
+.input {
+  appearance: none;
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+  padding: calc(8em / 16) 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--color-white-50);
+  font-family: var(--font-family-text);
+  font-size: var(--font-size-text-md);
+  line-height: var(--line-height-text-md);
+}
+.input::placeholder {
+  color: var(--color-white-500);
+  opacity: 1;
+}
+.input:disabled {
+  color: var(--color-white-500);
+  cursor: not-allowed;
+}
+/* The search field has its own clear button. */
+.input::-webkit-search-cancel-button {
+  display: none;
+}
+.area {
+  display: block;
+  min-height: 6em;
+  resize: vertical;
+}
+.select {
+  padding-right: 1.75em;
+  cursor: pointer;
+}
+.select option {
+  background: var(--color-black-800);
+  color: var(--color-white-50);
+}
+.chevron {
+  position: absolute;
+  right: var(--space-3);
+  pointer-events: none;
+}
+@media (min-width: 48rem) {
+  .input {
+    font-size: var(--font-size-text-sm);
+    line-height: var(--line-height-text-sm);
+  }
+}
+
+/* Checkbox and switch: the real input lies over the drawing, so clicks, the keyboard and screen readers use it. */
+.choice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.box,
+.track {
+  position: relative;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--color-white-600);
+  background: var(--color-black-800);
+  color: var(--color-black-950);
+  transition: background-color 150ms, border-color 150ms;
+}
+.box {
+  width: calc(20em / 16);
+  height: calc(20em / 16);
+  border-radius: var(--radius-sm);
+}
+.track {
+  width: calc(40em / 16);
+  height: calc(24em / 16);
+  border-radius: var(--radius-full);
+}
+.thumb {
+  position: absolute;
+  left: calc(3em / 16);
+  width: calc(16em / 16);
+  height: calc(16em / 16);
+  border-radius: var(--radius-full);
+  background: var(--color-white-400);
+  transition: transform 150ms, background-color 150ms;
+}
+.native {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.native:disabled {
+  cursor: not-allowed;
+}
+.box svg {
+  visibility: hidden;
+}
+.box:has(:checked) {
+  border-color: var(--color-white-50);
+  background: var(--color-white-50);
+}
+.box:has(:checked) svg {
+  visibility: visible;
+}
+.track:has(:checked) {
+  border-color: var(--color-violet-600);
+  background: var(--color-violet-600);
+}
+.track:has(:checked) .thumb {
+  background: var(--color-white-50);
+  transform: translateX(calc(16em / 16));
+}
+.box:has(:focus-visible),
+.track:has(:focus-visible) {
+  outline: 2px solid var(--color-white-50);
+  outline-offset: 2px;
+}
+.box:has(:disabled),
+.track:has(:disabled) {
+  opacity: 0.5;
+}
+.choiceText {
+  display: flex;
+  flex-direction: column;
+  gap: calc(2em / 16);
+  min-width: 0;
+}

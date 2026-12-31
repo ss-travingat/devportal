@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { adminSessionCookie, clearAdminSessionCookies } from '@/lib/admin-session-cookie';
 
 export async function GET(request: NextRequest) {
   const backendUrl = process.env.BACKEND_URL || 'http://127.0.0.1:8000';
@@ -27,7 +28,7 @@ export async function GET(request: NextRequest) {
     return nextResponse;
   } catch {
     // If backend is offline, check cookie presence as fallback
-    const hasAdminSession = request.cookies.has('admin_session');
+    const hasAdminSession = request.cookies.has(adminSessionCookie());
     return NextResponse.json({ authenticated: hasAdminSession });
   }
 }
@@ -62,17 +63,8 @@ export async function DELETE(request: NextRequest) {
     nextResponse.headers.append('set-cookie', c);
   });
 
-  // 2. Explicitly expire cookie for root domain (.travingat.com)
-  nextResponse.headers.append(
-    'set-cookie',
-    'admin_session=; Path=/; Domain=.travingat.com; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax; HttpOnly; Secure'
-  );
-
-  // 3. Explicitly expire cookie for host-only (localhost / preview)
-  nextResponse.headers.append(
-    'set-cookie',
-    'admin_session=; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax; HttpOnly'
-  );
+  // 2. Expire it for .travingat.com and for this host (localhost / preview)
+  clearAdminSessionCookies().forEach((cookie) => nextResponse.headers.append('set-cookie', cookie));
 
   return nextResponse;
 }

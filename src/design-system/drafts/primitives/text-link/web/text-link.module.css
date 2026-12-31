@@ -1,0 +1,123 @@
+.link {
+  position: relative;
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: calc(6em / 16);
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+  transition: color 150ms;
+}
+.link:focus-visible {
+  outline: 2px solid var(--color-white-50);
+  outline-offset: 2px;
+}
+.link:disabled {
+  color: var(--color-white-700);
+  cursor: not-allowed;
+}
+/* A long name or address with nowhere to break still wraps. */
+.label {
+  min-width: 0;
+  font-family: var(--font-family-text);
+  font-weight: var(--weight-regular);
+  overflow-wrap: break-word;
+}
+.icon {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+/* Sizes */
+.size-sm .label {
+  font-size: var(--font-size-text-sm);
+  line-height: var(--line-height-text-sm);
+  letter-spacing: var(--letter-spacing-text-sm);
+}
+.size-md .label {
+  font-size: var(--font-size-text-md);
+  line-height: var(--line-height-text-md);
+  letter-spacing: var(--letter-spacing-text-md);
+}
+/* Inside a sentence: the words' own font, weight and size, and a link wraps with them. */
+.size-inherit {
+  display: inline;
+}
+.size-inherit .label {
+  font-family: inherit;
+  font-weight: inherit;
+}
+
+/* Tones. The :active rules show a press; the hover ones, further down, are for a mouse. */
+.cyan:not(:disabled) {
+  color: var(--color-cyan-400);
+}
+.cyan:active:not(:disabled) {
+  color: var(--color-cyan-200);
+}
+.violet .label {
+  font-weight: var(--weight-medium);
+}
+.violet:not(:disabled) {
+  color: var(--color-violet-400);
+}
+.violet:active:not(:disabled) {
+  color: var(--color-violet-200);
+}
+.plain:not(:disabled) {
+  color: var(--color-white-50);
+}
+.plain:active:not(:disabled) {
+  color: var(--color-white-200);
+}
+.soft:not(:disabled) {
+  color: var(--color-white-400);
+}
+.soft:active:not(:disabled) {
+  color: var(--color-white-50);
+}
+
+/* Underlines */
+.underline-always .label,
+.underline-hover:active:not(:disabled) .label {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* Only where a mouse can hover: on a phone a hover would stay on after the tap. */
+@media (hover: hover) {
+  .cyan:hover:not(:disabled) {
+    color: var(--color-cyan-200);
+  }
+  .violet:hover:not(:disabled) {
+    color: var(--color-violet-200);
+  }
+  .plain:hover:not(:disabled) {
+    color: var(--color-white-200);
+  }
+  .soft:hover:not(:disabled) {
+    color: var(--color-white-50);
+  }
+  .underline-hover:hover:not(:disabled) .label {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+}
+
+/* Heard by screen readers, not seen. */
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

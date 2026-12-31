@@ -1,0 +1,57 @@
+.badge {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--radius-full);
+  user-select: none;
+}
+.link {
+  cursor: pointer;
+}
+.badge:focus-visible {
+  outline: 2px solid var(--color-white-50);
+  outline-offset: 2px;
+}
+
+/* Dark glass: whatever is behind the badge shows through, blurred. The dark is the first layer of the drawing, one
+   30% black as in Figma, so this only blurs. */
+.glass {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-full);
+  /* -webkit- first: written second, the build keeps only it, and Chrome then has no blur. */
+  -webkit-backdrop-filter: blur(var(--blur-backdrop));
+  backdrop-filter: blur(var(--blur-backdrop));
+  pointer-events: none;
+}
+
+.layer {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* The outer ring turns once every 30 seconds, the inner ring the other way every 20. */
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.clockwise {
+  animation: turn 30s linear infinite;
+}
+.anticlockwise {
+  animation: turn 20s linear infinite reverse;
+}
+@media (prefers-reduced-motion: reduce) {
+  .clockwise,
+  .anticlockwise {
+    animation: none;
+  }
+}

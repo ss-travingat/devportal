@@ -1,0 +1,80 @@
+.anchor {
+  display: inline-flex;
+}
+
+/* Drawn at the end of the page (or of the popup it is in), over everything (the website's z-tooltip layer). 1em is 16px there, so the padding is
+   Figma's; only the words change size. */
+.tip {
+  position: fixed;
+  z-index: 1000;
+  box-sizing: border-box;
+  max-width: calc(100vw - 16px);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  background: var(--tip);
+  box-shadow: var(--shadow-tooltip);
+}
+/* The 12px between the tip and its element counts as the tip, so the pointer can cross it without closing the tip. */
+.tip::before {
+  content: '';
+  position: absolute;
+  inset: calc(-12em / 16);
+  z-index: -1;
+}
+.light {
+  --tip: var(--color-white-50);
+  color: var(--color-black-800);
+}
+.dark {
+  --tip: var(--color-black-600);
+  color: var(--color-white-50);
+}
+.card {
+  width: calc(300em / 16);
+  padding: var(--space-3);
+}
+.words,
+.title,
+.body {
+  display: block;
+  font-family: var(--font-family-text);
+  font-size: var(--font-size-text-xs);
+  line-height: var(--line-height-text-xs);
+  letter-spacing: var(--letter-spacing-text-xs);
+}
+.words {
+  font-weight: var(--weight-medium);
+}
+.title {
+  margin-bottom: calc(4em / 12);
+  font-weight: var(--weight-semibold);
+}
+.body {
+  font-weight: var(--weight-regular);
+}
+
+/* The arrow points at the element: 12 × 6, turned for each side. */
+.arrow {
+  position: absolute;
+  display: block;
+  width: calc(12em / 16);
+  height: calc(6em / 16);
+  fill: var(--tip);
+}
+.on-top {
+  top: 100%;
+  transform: translateX(-50%);
+}
+.on-bottom {
+  bottom: 100%;
+  transform: translateX(-50%) rotate(180deg);
+}
+/* Turned a quarter, the arrow's box is still 12 wide and 6 tall: 3 px of it lies over the tip, hence the 3em / 16. */
+.on-left {
+  left: calc(100% - 3em / 16);
+  transform: translateY(-50%) rotate(-90deg);
+}
+.on-right {
+  right: calc(100% - 3em / 16);
+  transform: translateY(-50%) rotate(90deg);
+}

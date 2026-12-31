@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+import { adminSessionCookie, clearAdminSessionCookies } from '@/lib/admin-session-cookie';
 
 const BACKEND_URL = process.env.BACKEND_URL || 'http://127.0.0.1:8000';
 
@@ -10,7 +11,7 @@ const BACKEND_URL = process.env.BACKEND_URL || 'http://127.0.0.1:8000';
 async function verifyAdminSession(cookie: string): Promise<boolean> {
   try {
     const res = await fetch(`${BACKEND_URL}/api/admin/session`, {
-      headers: { Cookie: `admin_session=${cookie}` },
+      headers: { Cookie: `${adminSessionCookie()}=${cookie}` },
       // Don't follow redirects — a 302 means the cookie is bad.
       redirect: 'manual',
     });
@@ -40,7 +41,7 @@ async function handle(req: NextRequest) {
   const requestHeaders = new Headers(req.headers);
   const url = req.nextUrl;
 
-  const adminCookie = req.cookies.get('admin_session')?.value?.trim();
+  const adminCookie = req.cookies.get(adminSessionCookie())?.value?.trim();
 
   const isLoginPage = url.pathname === '/login' || url.pathname === '/signin';
   const isLogoutPage = url.pathname === '/logout';
@@ -50,14 +51,7 @@ async function handle(req: NextRequest) {
   // Dedicated logout route handler: Purge cookie and redirect to login
   if (isLogoutPage) {
     const res = NextResponse.redirect(new URL('/login?logout=1', req.url));
-    res.headers.append(
-      'set-cookie',
-      'admin_session=; Path=/; Domain=.travingat.com; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax; HttpOnly; Secure'
-    );
-    res.headers.append(
-      'set-cookie',
-      'admin_session=; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax; HttpOnly'
-    );
+    clearAdminSessionCookies().forEach((cookie) => res.headers.append('set-cookie', cookie));
     return res;
   }
 
@@ -77,14 +71,7 @@ async function handle(req: NextRequest) {
   if (isLoginPage) {
     if (url.searchParams.has('logout')) {
       const res = NextResponse.next({ request: { headers: requestHeaders } });
-      res.headers.append(
-        'set-cookie',
-        'admin_session=; Path=/; Domain=.travingat.com; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax; HttpOnly; Secure'
-      );
-      res.headers.append(
-        'set-cookie',
-        'admin_session=; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax; HttpOnly'
-      );
+      clearAdminSessionCookies().forEach((cookie) => res.headers.append('set-cookie', cookie));
       return res;
     }
     if (isAuthenticated) {

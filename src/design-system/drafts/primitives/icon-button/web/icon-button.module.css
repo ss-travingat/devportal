@@ -1,0 +1,97 @@
+.button {
+  appearance: none;
+  box-sizing: border-box;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  font: inherit;
+  color: var(--color-white-50);
+  cursor: pointer;
+  transition: background-color 150ms, color 150ms;
+  -webkit-tap-highlight-color: transparent;
+}
+.button:focus-visible {
+  outline: 2px solid var(--color-white-50);
+  outline-offset: 2px;
+}
+.button:disabled {
+  color: var(--color-white-900);
+  cursor: not-allowed;
+}
+
+/* Sizes, as Figma's px over 16 */
+.size-2xs {
+  width: calc(28em / 16);
+  height: calc(28em / 16);
+}
+.size-xs {
+  width: calc(32em / 16);
+  height: calc(32em / 16);
+}
+.size-sm {
+  width: calc(36em / 16);
+  height: calc(36em / 16);
+}
+.size-md {
+  width: calc(40em / 16);
+  height: calc(40em / 16);
+}
+.size-lg {
+  width: calc(44em / 16);
+  height: calc(44em / 16);
+}
+.size-xl {
+  width: calc(48em / 16);
+  height: calc(48em / 16);
+}
+
+/* The edge is drawn inside, as in Figma, so it adds nothing to the size. */
+.secondary {
+  background: var(--color-black-700);
+  box-shadow: inset 0 0 0 1px var(--color-black-100);
+}
+.secondary:active:not(:disabled),
+.secondary[aria-expanded='true'] {
+  background: var(--color-black-200);
+}
+
+.overlay {
+  background: color-mix(in srgb, var(--color-black-950) 40%, transparent);
+  /* Keep this order: with the plain property first, the build drops it and only Safari blurs. */
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+.overlay:active:not(:disabled),
+.overlay[aria-expanded='true'] {
+  background: color-mix(in srgb, var(--color-black-950) 60%, transparent);
+}
+
+.ghost {
+  background: none;
+}
+.ghost:not(:disabled) {
+  color: var(--color-light-50);
+}
+.ghost:active:not(:disabled),
+.ghost[aria-expanded='true'] {
+  background: var(--color-light-10);
+  color: var(--color-white-50);
+}
+
+/* Only where a mouse can hover: on a phone a hover would stay on after the tap. */
+@media (hover: hover) {
+  .secondary:hover:not(:disabled) {
+    background: var(--color-black-200);
+  }
+  .overlay:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--color-black-950) 60%, transparent);
+  }
+  .ghost:hover:not(:disabled) {
+    background: var(--color-light-10);
+    color: var(--color-white-50);
+  }
+}

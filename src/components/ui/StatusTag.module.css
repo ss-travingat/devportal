@@ -1,0 +1,18 @@
+.dot {
+  display: block;
+  width: calc(6em / 16);
+  height: calc(6em / 16);
+  border-radius: var(--radius-full);
+}
+.live {
+  background: var(--color-success-500);
+}
+.waiting {
+  background: var(--color-warning-500);
+}
+.problem {
+  background: var(--color-danger-500);
+}
+.neutral {
+  background: var(--color-white-500);
+}

@@ -1,0 +1,227 @@
+/* The browser's <dialog>, with its own styles cleared. The panel inside it is what shows. */
+.dialog {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-white-50);
+  /* The page's own text size, so a popup is the same size wherever it is placed. */
+  font-size: 1rem;
+  max-width: none;
+  max-height: none;
+  overflow: visible;
+}
+/* The dialog itself takes focus when it opens; it needs no ring of its own (the parts inside have theirs). */
+.dialog:focus-visible {
+  outline: none;
+}
+/* The page behind does not scroll while a popup is open. */
+html:has(.dialog:modal) {
+  overflow: hidden;
+  padding-right: var(--dialog-scrollbar, 0);
+}
+.dialog::backdrop {
+  background: var(--color-overlay);
+  animation: fade-in 300ms ease-out;
+}
+.closing::backdrop {
+  animation: fade-out 200ms ease-in forwards;
+}
+
+.panel {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  max-height: 80vh;
+  max-height: 80dvh;
+  overflow: hidden;
+  background: var(--color-black-700);
+  transition: transform 300ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.header {
+  flex-shrink: 0;
+  padding: var(--space-8) var(--space-8) var(--space-6);
+}
+.titleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.title {
+  min-width: 0;
+  margin: 0;
+  font-family: var(--font-family-display);
+  font-size: var(--font-size-h6);
+  font-weight: var(--weight-medium);
+  line-height: var(--line-height-h6);
+  letter-spacing: var(--letter-spacing-h6);
+  overflow-wrap: break-word;
+}
+/* Heard by screen readers, not seen. */
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.description {
+  margin: calc(8em / 14) 0 0;
+  color: var(--color-white-400);
+  font-family: var(--font-family-text);
+  font-size: var(--font-size-text-sm);
+  line-height: var(--line-height-text-sm);
+  letter-spacing: var(--letter-spacing-text-sm);
+}
+.body {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-black-400) transparent;
+  flex: 1;
+  min-height: 0;
+  padding: 0 var(--space-8) var(--space-8);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.body:focus-visible {
+  outline: 2px solid var(--color-light-50);
+  outline-offset: -2px;
+}
+.footer {
+  flex-shrink: 0;
+  padding: var(--space-4) var(--space-8) var(--space-8);
+}
+
+/* × : an 18px cross in a round 30px button. */
+.close {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  margin: 0 0 0 auto;
+  padding: calc(6em / 16);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: none;
+  font: inherit;
+  color: var(--color-light-50);
+  cursor: pointer;
+  transition: background-color 150ms, color 150ms;
+}
+.close svg {
+  display: block;
+  width: calc(18em / 16);
+  height: calc(18em / 16);
+}
+.close:hover {
+  background: var(--color-light-10);
+  color: var(--color-white-50);
+}
+.close:focus-visible {
+  outline: 2px solid var(--color-white-50);
+  outline-offset: 2px;
+}
+
+/* The layout rules name each step down (>), so a popup opened from inside another keeps its own layout. */
+
+/* Phones: a sheet along the bottom, sliding up, with a handle to drag it down. */
+.phone {
+  inset: auto 0 0 0;
+  width: 100%;
+  margin: 0;
+}
+.phone > .panel {
+  border: 1px solid var(--color-black-300);
+  border-bottom: 0;
+  border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
+  background: var(--color-black-800);
+  box-shadow: var(--shadow-sheet);
+  animation: slide-up 400ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.phone.closing > .panel {
+  animation: slide-down 300ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+}
+.phone > .panel > .header {
+  padding-top: calc(11em / 16);
+  touch-action: none;
+  user-select: none;
+}
+.handle {
+  width: calc(46em / 16);
+  height: calc(5em / 16);
+  margin: 0 auto var(--space-4);
+  border-radius: var(--radius-full);
+  background: var(--color-black-400);
+}
+/* Room for the bar at the bottom of phones without a home button. */
+.phone > .panel > :last-child {
+  padding-bottom: calc(var(--space-5) + env(safe-area-inset-bottom, 0px));
+}
+
+/* Desktop: a box in the centre, popping in. */
+.desktop {
+  width: calc(100% - 2em);
+}
+.desktop > .panel {
+  max-height: 75vh;
+  max-height: 75dvh;
+  border: 1px solid var(--color-black-300);
+  border-radius: var(--radius-xl);
+  background: var(--color-black-800);
+  box-shadow: var(--shadow-dialog);
+  animation: pop-in 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.desktop.closing > .panel {
+  animation: pop-out 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* The whole phone screen. */
+.fullscreen {
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  margin: 0;
+}
+.fullscreen > .panel {
+  height: 100%;
+  max-height: none;
+  animation: slide-up 200ms ease-out;
+}
+.fullscreen.closing > .panel {
+  animation: slide-down 200ms ease-in forwards;
+}
+.fullscreen > .panel > .header {
+  padding: var(--space-4) var(--space-4) var(--space-3);
+}
+.fullscreen > .panel > .body {
+  padding: 0 var(--space-4) var(--space-4);
+}
+.fullscreen > .panel > .footer {
+  padding: var(--space-4);
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+@keyframes fade-out {
+  to { opacity: 0; }
+}
+@keyframes slide-up {
+  from { transform: translateY(100%); }
+}
+@keyframes slide-down {
+  to { transform: translateY(100%); }
+}
+@keyframes pop-in {
+  from { opacity: 0; transform: translateY(2%) scale(0.95); }
+}
+@keyframes pop-out {
+  to { opacity: 0; transform: translateY(2%) scale(0.95); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dialog::backdrop,
+  .dialog .panel {
+    animation: none;
+  }
+}

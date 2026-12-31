@@ -1,0 +1,45 @@
+// The five navigation icons of the Figma frame "Mobile Navigation Icons" (20029:73814), 28 x 28, 1.75 px line.
+// Copied path for path from the website's SVG files (landing/public/icons/iconly-Icons; the sources are in R2,
+// landingpage-assets/icons/iconly-Icons/). To change one, change the SVG there, then copy it here again.
+// It also holds the address of the full-colour picture, so the mobile part need not import the web one.
+
+export const tabNavIconNames = ['all-media', 'countries', 'collections', 'about-user', 'about-country-collection'] as const;
+export type TabNavIconName = (typeof tabNavIconNames)[number];
+
+/** One outline: its path, and whether its corners are rounded as well as its ends (the globe's rim is not). */
+export type TabNavIconPath = { d: string; roundJoin: boolean };
+
+export const tabNavIconSize = 28;
+export const tabNavIconStroke = 1.75;
+
+/** The full-colour 3D icons are pictures in R2 (landingpage-assets/icons/iconly-Icons/active/), 84 x 84 for sharp 28 px. */
+export const tabNavActiveIconUrl = (icon: TabNavIconName) =>
+  `https://cdn.travingat.com/landingpage-assets/icons/iconly-Icons/active/${icon}.png?v=1`;
+
+export const tabNavIconPaths: Record<TabNavIconName, TabNavIconPath[]> = {
+  'all-media': [
+    { d: 'M9.08018 3.5H18.9204C22.3598 3.5 24.4994 5.92798 24.4994 9.36396V18.6355C24.4994 22.0715 22.3597 24.4994 18.9192 24.4994H9.08018C5.64081 24.4994 3.5 22.0715 3.5 18.6355V9.36396C3.5 5.92798 5.65103 3.5 9.08018 3.5Z', roundJoin: true },
+    { d: 'M14 3.5V24.4994', roundJoin: true },
+    { d: 'M13.9998 17.4039H3.5M24.4994 11.8193H13.9998', roundJoin: true },
+  ],
+  'countries': [
+    { d: 'M24.5 14C24.5 19.799 19.799 24.5 14 24.5C8.20101 24.5 3.5 19.799 3.5 14C3.5 8.20101 8.20101 3.5 14 3.5C19.799 3.5 24.5 8.20101 24.5 14Z', roundJoin: false },
+    { d: 'M3.5 13.8784C6.34987 12.9501 5.66541 15.3374 7.46402 16.0585C7.89482 16.2439 10.6284 17.4967 10.7641 17.1018C11.6288 14.7311 12.8353 14.6613 10.7641 12.6047C9.69136 11.0987 10.1222 9.70582 10.1222 9.70582C10.1222 9.70582 11.7662 7.849 11.8133 7.22964C11.8769 6.39282 11.2976 5.51979 10.7641 4.27047', roundJoin: true },
+    { d: 'M24.4033 13.2838C21.5533 14.2122 22.334 11.8526 20.5353 11.1315C20.1046 10.946 16.8265 9.93552 16.6908 10.3304C15.8261 12.7012 15.164 11.4979 17.2352 13.5545C19.6017 15.7392 16.8743 16.5927 16.6908 18.5442C16.5186 20.3749 15.0121 22.0127 16.4381 24.1302', roundJoin: true },
+  ],
+  'collections': [
+    { d: 'M18.2477 24.4848C22.1628 24.4848 24.4694 22.1771 24.4694 18.2631L24.5 12.8315C24.5 8.83822 23.0515 6.84102 19.1273 6.84102H16.0317C15.2462 6.83875 14.5073 6.46924 14.0345 5.84243L13.036 4.51398C12.5644 3.88603 11.8254 3.51538 11.0399 3.51538H8.85229C4.93725 3.51538 3.5 5.82202 3.5 9.73139V18.2631C3.5 22.1771 5.81117 24.4848 9.73527 24.4848H18.2477Z', roundJoin: true },
+    { d: 'M8.55859 18.2919L10.1466 16.6177C10.4254 16.3242 10.8958 16.331 11.1656 16.6314L12.4792 18.0947C12.7604 18.4075 13.2523 18.4008 13.5243 18.0799L16.2436 14.8688C16.5088 14.556 16.986 14.5401 17.2717 14.8359L19.4423 17.0859', roundJoin: true },
+    { d: 'M10.065 12.3958V12.4495M10.2825 12.4073C10.2825 12.5281 10.1844 12.6261 10.0636 12.6261C9.94278 12.6261 9.84489 12.5281 9.84489 12.4073C9.84489 12.2865 9.94278 12.1885 10.0636 12.1885C10.1844 12.1885 10.2825 12.2865 10.2825 12.4073Z', roundJoin: true },
+  ],
+  'about-user': [
+    { d: 'M9.07919 3.5H18.9197C22.3592 3.5 24.5 5.92805 24.5 9.36411V18.6359C24.5 22.0719 22.3592 24.5 18.9185 24.5H9.07919C5.63972 24.5 3.5 22.0719 3.5 18.6359V9.36411C3.5 5.92805 5.64994 3.5 9.07919 3.5Z', roundJoin: true },
+    { d: 'M7.97868 24.4093V23.3535C7.97868 21.3897 9.53381 18.9378 13.9949 18.9378C18.4673 18.9378 20.0224 21.3671 20.0224 23.3308V24.4093', roundJoin: true },
+    { d: 'M17.8438 12.2802C17.8438 14.4041 16.123 16.125 13.9992 16.125C11.8753 16.125 10.1533 14.4041 10.1533 12.2802C10.1533 10.1564 11.8753 8.43555 13.9992 8.43555C16.123 8.43555 17.8438 10.1564 17.8438 12.2802Z', roundJoin: true },
+  ],
+  'about-country-collection': [
+    { d: 'M6.03702 21.4365C8.80902 21.6363 11.2223 22.7703 12.6447 23.5944C13.4857 24.0814 14.5143 24.0814 15.3553 23.5944C16.7777 22.7703 19.191 21.6363 21.963 21.4365C23.3807 21.3344 24.5 20.1992 24.5 18.778V6.71267C24.5 5.11213 23.0993 3.88505 21.5089 4.05872C18.9287 4.34137 16.6993 5.39592 15.3553 6.17575C14.5143 6.66272 13.4857 6.66272 12.6447 6.17575C11.3006 5.39592 9.07124 4.34137 6.49108 4.05872C4.89963 3.88505 3.5 5.11213 3.5 6.71267V18.778C3.5 20.1992 4.61924 21.3344 6.03702 21.4365Z', roundJoin: true },
+    { d: 'M9.83174 11.4248L7.28223 10.4134M9.83174 16.6714L7.28223 15.66', roundJoin: true },
+    { d: 'M14 6.85872V23.8937', roundJoin: true },
+  ],
+};

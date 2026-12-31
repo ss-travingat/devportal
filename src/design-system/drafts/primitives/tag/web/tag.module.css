@@ -1,0 +1,122 @@
+/* The tag keeps the text size around it (1em = 16px), so its padding is Figma's; only the words change size. */
+.tag {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  /* So that a grid or flex parent can make it narrower than its words, which then end in "…". */
+  min-width: 0;
+  /* But a one-line scrolling row must not squeeze it: it keeps its words and the row scrolls. */
+  flex-shrink: 0;
+}
+.label {
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-family-text);
+  font-weight: var(--weight-regular);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.icon {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+/* The edge is drawn inside, as in Figma, so it adds nothing to the size. */
+.outlined {
+  background: var(--color-black-900);
+  box-shadow: inset 0 0 0 1px var(--color-black-600);
+  color: var(--color-white-400);
+}
+.filled {
+  gap: calc(6em / 16);
+  background: var(--color-black-600);
+  color: var(--color-white-50);
+}
+
+/* Sizes. An emoji takes the words' type, or its own line height would make the tag taller. */
+.size-xs {
+  padding: calc(1em / 16) var(--space-2) calc(2em / 16);
+}
+.size-xs .label,
+.size-xs .emoji {
+  font-size: var(--font-size-text-xxs);
+  line-height: var(--line-height-text-xxs);
+  letter-spacing: var(--letter-spacing-text-xxs);
+}
+.size-sm {
+  padding: calc(3em / 16) calc(10em / 16);
+}
+.size-sm .label,
+.size-sm .emoji {
+  font-size: var(--font-size-text-xs);
+  line-height: var(--line-height-text-xs);
+  letter-spacing: var(--letter-spacing-text-xs);
+}
+.size-md {
+  padding: var(--space-1) var(--space-3);
+}
+.size-lg {
+  padding: calc(6em / 16) calc(14em / 16);
+}
+.size-md .label,
+.size-md .emoji,
+.size-lg .label,
+.size-lg .emoji {
+  font-size: var(--font-size-text-sm);
+  line-height: var(--line-height-text-sm);
+  letter-spacing: var(--letter-spacing-text-sm);
+}
+/* The website's interests, on phones (md) and desktop (lg): roomier, with less space on the icon's side. */
+.filled.size-md {
+  padding: calc(6em / 16) var(--space-3) calc(6em / 16) calc(10em / 16);
+}
+.filled.size-lg {
+  padding: var(--space-2) var(--space-4) var(--space-2) var(--space-3);
+}
+.filled.size-lg .label,
+.filled.size-lg .emoji {
+  font-size: var(--font-size-text-md);
+  line-height: var(--line-height-text-md);
+  letter-spacing: var(--letter-spacing-text-md);
+}
+
+/* One emoji, in a square of the words' type size, which is how Figma draws it. Safari draws a small one a quarter
+   too big but a large one true, so it is drawn 8 times bigger and scaled down. */
+.picture {
+  position: relative;
+  width: 1em;
+  height: 1em;
+}
+.picture > span {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  font-size: 8em;
+  line-height: 1;
+  white-space: nowrap;
+  transform: translate(-50%, -50%) scale(0.125);
+}
+/* On a screen that is not sharp, scaling does not help in Chrome, so the emoji is set at 80% instead. Close but
+   not exact at the smallest sizes and in-between zooms: about.md has the figures. */
+@media (max-resolution: 1.5dppx) {
+  .picture > span {
+    font-size: 0.8em;
+    line-height: 1.25;
+    transform: translate(-50%, -50%);
+  }
+}
+
+/* Shapes */
+.oval {
+  border-radius: var(--radius-full);
+}
+.squared {
+  border-radius: calc(6em / 16);
+}
+.squared.size-md,
+.squared.size-lg {
+  border-radius: var(--radius);
+}

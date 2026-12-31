@@ -17,7 +17,11 @@ Package manager is bun (`bun.lock` present alongside a stale `package-lock.json`
 - `bun start` — run production build
 - `bun run lint` — ESLint (flat config: `eslint-config-next` core-web-vitals + typescript)
 
-There is no test setup and no separate type-check script; `tsc` runs implicitly as part of `next build` (`noEmit: true` in tsconfig, path alias `@/*` → `src/*`).
+- `bun run typecheck` — `tsc --noEmit` (path alias `@/*` → `src/*`)
+- `bun run test` — unit tests (Vitest, `tests/`)
+- `bun run test:e2e` — browser tests (Playwright, `e2e/`) on desktop Chromium and iPhone WebKit. They start their own app and `e2e/stand-in-backend.mjs` on ports 3110 and 3111, so they never reach a real server. `next dev` allows one copy per folder: stop `bun dev` first.
+
+CI (`.github/workflows/ci.yml`) runs all of them on every push, but Vercel does not wait for it: run them before pushing to `main`.
 
 ## Architecture
 
@@ -37,6 +41,8 @@ The app talks to the Django backend at `BACKEND_URL` (env, defaults to `http://1
 
 ### Auth
 
+The cookie's name comes from `src/lib/admin-session-cookie.ts`: `admin_session`, or `admin_session_dev` for a local copy with `BACKEND_URL=https://dev-api.travingat.com`.
+
 Custom cookie-based session, not NextAuth/JWT-in-this-app. `src/proxy.ts` (Next.js 16's proxy/middleware convention) gates almost all routes: it checks for the `admin_session` cookie (set by Django on successful login), allows `/api/admin/*` and `/api/health` through unauthenticated, allows `/login` and `/signin`, and otherwise redirects unauthenticated page requests to `/login?next=...` or returns 401 JSON for API requests. `/logout` clears the cookie for both the apex domain (`.travingat.com`) and the current host.
 
 ### State management & data fetching
@@ -55,7 +61,14 @@ Custom cookie-based session, not NextAuth/JWT-in-this-app. `src/proxy.ts` (Next.
 
 ### Styling
 
-Tailwind CSS v4 via the Turbopack loader (`@tailwindcss/turbopack`, configured in `next.config.ts`), dark theme hardcoded in `layout.tsx` (`bg-[#121212]`), icons from `lucide-react`.
+Tailwind CSS v4 via the Turbopack loader (`@tailwindcss/turbopack`, configured in `next.config.ts` for `globals.css` only: as `*.css` it breaks CSS modules), icons from `lucide-react`.
+
+The app is being rebuilt with the Travingat design system, phase by phase (`docs/design-system-revamp.md`). Old pages have a dark theme hardcoded in `layout.tsx` (`bg-[#121212]`). For rebuilt screens:
+
+- `src/design-system/` is an unchanged copy of the `design-system` repo's primitives and theme. Never edit it; update it with `node scripts/sync-design-system.mjs <clean checkout>`.
+- `src/components/ui/` has devportal's own parts built from those primitives; most are copies of admin's (`index.ts` lists them). `ui/doc` has the document reader, contents list and diagram frame.
+- Put `className="ds"` on the outermost element: it switches the theme on for what is inside. Colours come from theme variables only; no emojis, no `alert`/`confirm`. `tests/design-system/rules.test.ts` checks the folders listed in it: add each rebuilt one.
+- `/ui-parts` shows every part, only under `bun dev`.
 
 ### Relation to other repos
 

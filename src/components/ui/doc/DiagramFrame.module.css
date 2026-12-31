@@ -1,0 +1,89 @@
+.frame {
+  height: clamp(340px, 50vh, 460px);
+  margin: var(--space-6) 0;
+}
+.box {
+  position: relative;
+  box-sizing: border-box;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--color-black-300);
+  border-radius: var(--radius-md);
+  background: var(--color-black-900);
+}
+.canvas {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  cursor: grab;
+  user-select: none;
+  /* A finger moving up or down scrolls the page, or a phone would get stuck on a tall diagram. */
+  touch-action: pan-y;
+}
+.locked {
+  touch-action: none;
+}
+.canvas[data-held="true"] {
+  cursor: grabbing;
+}
+.canvas:focus-visible {
+  border-radius: var(--radius-md);
+  outline: 2px solid var(--color-white-50);
+  outline-offset: -3px;
+}
+.drawing {
+  transition: transform 120ms ease-out;
+}
+.canvas[data-held="true"] .drawing {
+  transition: none;
+}
+.drawing svg {
+  max-width: none;
+}
+.tools {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  display: flex;
+  padding: calc(2em / 16);
+  border: 1px solid var(--color-black-200);
+  border-radius: var(--radius-input);
+  background: var(--color-black-700);
+}
+.tool {
+  display: flex;
+}
+.said {
+  position: absolute;
+  bottom: var(--space-3);
+  left: var(--space-3);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-black-200);
+  border-radius: var(--radius);
+  background: var(--color-black-700);
+}
+.full {
+  box-sizing: border-box;
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--color-black-900);
+  color: var(--color-white-50);
+}
+.full .box {
+  border: 0;
+  border-radius: 0;
+}
+html:has(.full:modal) {
+  overflow: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .drawing {
+    transition: none;
+  }
+}

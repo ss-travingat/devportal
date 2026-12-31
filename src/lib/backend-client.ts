@@ -1,4 +1,5 @@
 import { cookies } from 'next/headers';
+import { adminSessionCookie } from '@/lib/admin-session-cookie';
 import { MEDIA_ENV_COOKIE, isDevSwitchable, parseMediaEnv } from '@/lib/media-env';
 
 const BACKEND_URL = process.env.BACKEND_URL || 'http://127.0.0.1:8000';
@@ -35,10 +36,10 @@ export async function backendFetch(path: string, options: RequestInit = {}): Pro
   // Try to forward session cookies from the incoming browser request
   let hasSessionCookie = false;
   if (cookieStore) {
-    const adminSession = cookieStore.get('admin_session')?.value;
+    const adminSession = cookieStore.get(adminSessionCookie())?.value;
     const cmsSession = cookieStore.get('cms_session')?.value;
     const cookieParts: string[] = [];
-    if (adminSession) cookieParts.push(`admin_session=${adminSession}`);
+    if (adminSession) cookieParts.push(`${adminSessionCookie()}=${adminSession}`);
     if (cmsSession) cookieParts.push(`cms_session=${cmsSession}`);
 
     if (cookieParts.length > 0) {

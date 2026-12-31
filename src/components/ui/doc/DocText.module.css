@@ -1,0 +1,162 @@
+.doc {
+  /* So a wide table scrolls on its own when the document sits in a grid or a row. */
+  min-width: 0;
+  color: var(--color-white-200);
+  font-size: var(--font-size-text-md);
+  line-height: 1.7;
+  overflow-wrap: break-word;
+}
+.doc > :first-child {
+  margin-top: 0;
+}
+.doc > :last-child {
+  margin-bottom: 0;
+}
+.doc p,
+.doc ul,
+.doc ol,
+.doc blockquote {
+  margin: 0 0 var(--space-4);
+}
+.doc h1,
+.doc h2,
+.doc h3,
+.doc h4,
+.doc h5,
+.doc h6 {
+  margin: var(--space-8) 0 var(--space-3);
+  color: var(--color-white-50);
+  font-family: var(--font-family-display);
+  font-weight: var(--weight-semibold);
+  /* A link to a heading leaves room for the bar at the top on phones. */
+  scroll-margin-top: calc(80em / 16);
+}
+.doc h1 {
+  font-size: var(--font-size-h5);
+  line-height: var(--line-height-h5);
+  letter-spacing: var(--letter-spacing-h5);
+}
+.doc h2 {
+  font-size: var(--font-size-h6);
+  line-height: var(--line-height-h6);
+  letter-spacing: var(--letter-spacing-h6);
+}
+.doc h3 {
+  font-size: var(--font-size-h7);
+  line-height: var(--line-height-h7);
+}
+.doc h4,
+.doc h5,
+.doc h6 {
+  font-family: var(--font-family-text);
+  font-size: var(--font-size-text-md);
+  line-height: var(--line-height-text-md);
+}
+.doc ul,
+.doc ol {
+  padding-left: var(--space-6);
+}
+.doc ul {
+  list-style: disc;
+}
+.doc ol {
+  list-style: decimal;
+}
+.doc li + li,
+.doc li > ul,
+.doc li > ol {
+  margin-top: var(--space-1);
+}
+.doc li::marker {
+  color: var(--color-white-500);
+}
+.doc li > :last-child {
+  margin-bottom: 0;
+}
+.doc strong {
+  color: var(--color-white-50);
+  font-weight: var(--weight-semibold);
+}
+.doc a {
+  border-radius: var(--radius-sm);
+  color: var(--color-cyan-300);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+.doc a:hover {
+  text-decoration-thickness: 2px;
+}
+.doc a:focus-visible,
+.doc pre:focus-visible,
+.table:focus-visible {
+  outline: 2px solid var(--color-white-50);
+  outline-offset: 2px;
+}
+.doc blockquote {
+  padding-left: var(--space-4);
+  border-left: 2px solid var(--color-black-50);
+  color: var(--color-white-300);
+}
+.doc hr {
+  margin: var(--space-8) 0;
+  border: 0;
+  border-top: 1px solid var(--color-black-300);
+}
+.doc img,
+.doc svg {
+  max-width: 100%;
+}
+.doc code {
+  padding: 0.1em 0.35em;
+  border: 1px solid var(--color-black-200);
+  border-radius: var(--radius-sm);
+  background: var(--color-black-700);
+  color: var(--color-white-100);
+  font-family: var(--font-code);
+  font-size: 0.85em;
+}
+.doc pre {
+  margin: var(--space-5) 0;
+  padding: var(--space-4);
+  overflow-x: auto;
+  border: 1px solid var(--color-black-300);
+  border-radius: var(--radius-md);
+  background: var(--color-black-800);
+}
+.doc pre code {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: var(--font-size-text-sm);
+  line-height: 1.6;
+}
+.table {
+  margin: var(--space-5) 0;
+  overflow-x: auto;
+  border: 1px solid var(--color-black-300);
+  border-radius: var(--radius-md);
+}
+.table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-size-text-sm);
+  line-height: 1.55;
+}
+.table th,
+.table td {
+  /* Long words would otherwise leave the first column one letter wide on phones. */
+  min-width: 8em;
+  padding: calc(10em / 14) calc(14em / 14);
+  text-align: left;
+  vertical-align: top;
+}
+.table th {
+  border-bottom: 1px solid var(--color-black-300);
+  background: var(--color-black-800);
+  color: var(--color-white-300);
+  font-weight: var(--weight-medium);
+}
+.table tr + tr td {
+  border-top: 1px solid var(--color-black-400);
+}

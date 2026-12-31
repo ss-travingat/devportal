@@ -1,6 +1,6 @@
 # Devportal revamp: audit, plan and implementation plan
 
-1 January 2027. **Status:** Phase 0 is built. Phases 1 to 7 have not started.
+1 January 2027. **Status:** Phases 0 and 1 are built. Phases 2 to 7 have not started.
 
 **Goal:** rebuild every devportal screen with the Travingat design system, fix the UX, and remove the AI-generated look, as we did in admin. What the team can do, the page addresses and the API calls stay the same.
 
@@ -157,7 +157,7 @@ The same rules as admin (`travingat-admin/docs/design-system.md`), plus these fo
 
 Devportal is different from admin: a push to `main` goes live, because Vercel deploys it straight away. There is no dev site in between, and Vercel doesn't wait for our checks.
 
-So all work happens on the branch `feat/design-system-revamp`. You review each phase on your laptop, connected to the dev backend. The branch is merged once, when every phase is approved. The one exception is Phase 0, which should go live right away.
+All work happens on `main`, without a branch. You review each phase on your laptop, connected to the dev backend, before it is pushed. So every phase must be complete and safe to go live by itself: old and new pages stand side by side until the last phase. The new styles only apply inside `className="ds"`, so pages that are not rebuilt yet keep their look.
 
 ## Phase 0: Fix what misleads people
 
@@ -172,12 +172,14 @@ Small fixes in the current design, merged to `main` on their own.
 
 ## Phase 1: Foundation
 
-- [ ] Copy in the design system, its sync script and the "not edited" test
-- [ ] Copy in admin's parts; build the devportal-only ones
-- [ ] Add unit tests, and browser tests with a small stand-in backend, so they need no server
-- [ ] Add the rules test, and run all tests in CI
-- [ ] Let a local copy sign in to the dev backend. Its sign-in cookie got its own name in December (`admin_session_dev`), which devportal doesn't know yet
-- [ ] A `/ui-parts` page that exists only when running locally
+- [x] Copy in the design system, its sync script and the "not edited" test
+- [x] Copy in admin's parts; build the devportal-only ones
+- [x] Add unit tests, and browser tests with a small stand-in backend, so they need no server
+- [x] Add the rules test, and run all tests in CI
+- [x] Let a local copy sign in to the dev backend. Its sign-in cookie got its own name in December (`admin_session_dev`)
+- [x] A `/ui-parts` page that exists only when running locally
+
+No current page changed: 57 pictures of every page at three sizes are identical before and after.
 
 ## Phase 2: Frame, login and home
 
@@ -208,7 +210,7 @@ This is the largest phase and the only one that can delete files, so it comes af
 
 ## Phase 6: Smaller pages
 
-- [ ] Asset uploads
+- [ ] Asset uploads. Load the list when the page opens: today it says "0" for the first minute, or until Refresh is pressed
 - [ ] Photo moderation
 - [ ] Framer components
 
@@ -230,11 +232,11 @@ This is the largest phase and the only one that can delete files, so it comes af
 
 | Risk                                                      | How it's handled                                                                            |
 | --------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| A merge to `main` is live at once                         | One branch, merged when all phases are approved. Vercel can return to the previous version  |
+| A push to `main` is live at once                          | Only complete, reviewed phases are pushed. Vercel can return to the previous version        |
 | A mistake in Media Engine deletes real files              | Tested on dev only; every delete asks first and names the server                            |
 | Admin's and devportal's copied parts drift apart          | Same file names in both; replaced by the `@travingat/ui` package for the parts it covers    |
 | New type styles break long tables or diagrams in the docs | All ten documents and every release page are opened and compared before Phase 3 is approved |
-| Someone edits an old screen during the revamp             | `main` is merged into the branch at the start of every phase                                |
+| Someone edits an old screen during the revamp             | Everyone works on `main`; the newest version is fetched at the start of every phase         |
 
 ## Decisions for you
 

@@ -1,0 +1,38 @@
+/* A ring in the colour of the text around it: faint all the way round and full on top, turning once a second,
+   as on the website. */
+.spinner {
+  position: relative;
+  display: inline-block;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  vertical-align: middle;
+  /* In px, as on the website: a line in em is rounded down, so 2px would show as 1px in 14px text on an
+     ordinary screen (1.5px on a sharp one). */
+  border: 2px solid color-mix(in srgb, currentColor 20%, transparent);
+  border-top-color: currentColor;
+  border-radius: var(--radius-full);
+  animation: turn 1s linear infinite;
+}
+.thin {
+  border-width: 1.5px;
+}
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+/* Slower for people who ask for less movement: a still ring would look stuck. */
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 3s;
+  }
+}
+/* The label, for screen readers only. */
+.words {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

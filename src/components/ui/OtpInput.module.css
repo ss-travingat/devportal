@@ -1,0 +1,47 @@
+.boxes {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.dash {
+  flex-shrink: 0;
+  width: calc(8em / 16);
+  height: calc(2em / 16);
+  border-radius: var(--radius-full);
+  background: var(--color-black-50);
+}
+.box {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: calc(48em / 20);
+  height: calc(48em / 20);
+  padding: 0;
+  border: 1px solid var(--color-black-100);
+  border-radius: var(--radius-input);
+  outline: none;
+  background: var(--color-black-800);
+  color: var(--color-white-50);
+  font-family: var(--font-family-text);
+  font-size: 1.25em;
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  transition: border-color 150ms;
+}
+.box:hover:not(:disabled) {
+  border-color: var(--color-white-600);
+}
+.box[aria-invalid="true"] {
+  border-color: var(--color-danger-400);
+}
+.box:focus {
+  border-color: var(--color-white-50);
+  box-shadow: 0 0 0 1px var(--color-white-50);
+}
+.box:disabled {
+  background: var(--color-black-900);
+  color: var(--color-white-500);
+  cursor: not-allowed;
+}

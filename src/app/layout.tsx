@@ -6,7 +6,11 @@ import MainShell from "@/components/MainShell";
 import Providers from "@/components/Providers";
 import { MobileNavProvider } from "@/components/MobileNavContext";
 import { SIDEBAR_INIT_SCRIPT } from "@/lib/sidebar-config";
+import { inter, interDisplay } from "@/assets/fonts/inter";
 import "./globals.css";
+// The design system's theme. It changes nothing outside className="ds".
+import "@/design-system/theme.scoped.css";
+import "@/components/ui/ds.css";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -34,7 +38,7 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased bg-[#121212]`}
+      className={`${geistSans.variable} ${geistMono.variable} ${inter.variable} ${interDisplay.variable} h-full antialiased bg-[#121212]`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: SIDEBAR_INIT_SCRIPT }} />

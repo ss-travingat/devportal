@@ -1,0 +1,80 @@
+/* The type size sits on the element that holds the words, never on a box around it: em sizes multiply when nested. */
+/* max-width lets a word with nowhere to break wrap, also in a centred column. Not min-width: 0, which would let a row
+   squeeze a short text until its words break. */
+.text {
+  max-width: 100%;
+  margin: 0;
+  overflow-wrap: break-word;
+}
+.heading {
+  font-family: var(--font-family-display);
+}
+.body {
+  font-family: var(--font-family-text);
+}
+.clamp {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+}
+
+.h1 {
+  font-size: var(--font-size-h1);
+  line-height: var(--line-height-h1);
+  letter-spacing: var(--letter-spacing-h1);
+}
+.h2 {
+  font-size: var(--font-size-h2);
+  line-height: var(--line-height-h2);
+  letter-spacing: var(--letter-spacing-h2);
+}
+.h3 {
+  font-size: var(--font-size-h3);
+  line-height: var(--line-height-h3);
+  letter-spacing: var(--letter-spacing-h3);
+}
+.h4 {
+  font-size: var(--font-size-h4);
+  line-height: var(--line-height-h4);
+  letter-spacing: var(--letter-spacing-h4);
+}
+.h5 {
+  font-size: var(--font-size-h5);
+  line-height: var(--line-height-h5);
+  letter-spacing: var(--letter-spacing-h5);
+}
+.h6 {
+  font-size: var(--font-size-h6);
+  line-height: var(--line-height-h6);
+  letter-spacing: var(--letter-spacing-h6);
+}
+.h7 {
+  font-size: var(--font-size-h7);
+  line-height: var(--line-height-h7);
+  letter-spacing: var(--letter-spacing-h7);
+}
+.text-lg {
+  font-size: var(--font-size-text-lg);
+  line-height: var(--line-height-text-lg);
+  letter-spacing: var(--letter-spacing-text-lg);
+}
+.text-md {
+  font-size: var(--font-size-text-md);
+  line-height: var(--line-height-text-md);
+  letter-spacing: var(--letter-spacing-text-md);
+}
+.text-sm {
+  font-size: var(--font-size-text-sm);
+  line-height: var(--line-height-text-sm);
+  letter-spacing: var(--letter-spacing-text-sm);
+}
+.text-xs {
+  font-size: var(--font-size-text-xs);
+  line-height: var(--line-height-text-xs);
+  letter-spacing: var(--letter-spacing-text-xs);
+}
+.text-xxs {
+  font-size: var(--font-size-text-xxs);
+  line-height: var(--line-height-text-xxs);
+  letter-spacing: var(--letter-spacing-text-xxs);
+}

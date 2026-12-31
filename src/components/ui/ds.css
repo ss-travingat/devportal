@@ -1,0 +1,19 @@
+/*
+ * Put className="ds" on the outermost element of every rebuilt screen. It switches on the design system's theme for what
+ * is inside, so pages that are not rebuilt yet keep their own look.
+ */
+.ds {
+  /* The design system has no fixed-width font. Only for code, commit numbers and file IDs. */
+  --font-code: var(--font-geist-mono), ui-monospace, monospace;
+  color: var(--color-white-50);
+  font-family: var(--font-family-text);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+@layer base {
+  /* Tailwind clears every margin, including the one browsers use to centre a dialog. */
+  dialog:modal {
+    margin: auto;
+  }
+}

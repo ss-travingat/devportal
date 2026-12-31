@@ -1,0 +1,133 @@
+/* Without a width, ratio or radius of its own, it fills the box it is put in, with the box's rounded corners. */
+.frame {
+  position: relative;
+  flex-shrink: 0;
+  max-width: 100%;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+}
+/* With a crop, the photo is sized from the box's width and height (container units). */
+.cropFrame {
+  container-type: size;
+}
+
+/* The grey placeholder while the photo loads. */
+.skeleton {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--color-black-700);
+  transition: opacity 700ms ease-out;
+}
+.pulse {
+  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+.shimmer {
+  background: linear-gradient(270deg, var(--color-black-400) 0%, var(--color-black-700) 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.2s ease-in-out infinite alternate;
+}
+@keyframes shimmer {
+  from {
+    background-position: 0% 50%;
+  }
+  to {
+    background-position: 100% 50%;
+  }
+}
+
+/* The small copy, blurred, until the real photo arrives. */
+.thumb {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(10px);
+  transform: scale(1.15);
+  transition: opacity 500ms ease-out;
+}
+
+/* The photo: nearly invisible and a little soft until it has loaded, then it fades in and sharpens. */
+.image {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0.01;
+  filter: blur(4px);
+  transform: scale(1.02);
+  transition:
+    opacity 700ms ease-out,
+    filter 700ms ease-out,
+    transform 700ms ease-out;
+}
+.cover {
+  object-fit: cover;
+}
+.contain {
+  object-fit: contain;
+}
+/* The crop rectangle covers the box, centred: --s is screen px per photo px. */
+.cropped {
+  --s: max(calc(100cqw / var(--pw)), calc(100cqh / var(--ph)));
+  position: absolute;
+  max-width: none;
+  width: calc(var(--s) * var(--mw));
+  height: calc(var(--s) * var(--mh));
+  left: calc((100cqw - var(--s) * var(--pw)) / 2 - var(--s) * var(--px));
+  top: calc((100cqh - var(--s) * var(--ph)) / 2 - var(--s) * var(--py));
+}
+
+.loaded .image {
+  opacity: 1;
+  filter: none;
+  transform: none;
+}
+.loaded .skeleton,
+.loaded .thumb {
+  opacity: 0;
+  animation: none;
+}
+/* priority: faster, for the photo people see first. */
+.fast .image,
+.fast .skeleton,
+.fast .thumb {
+  transition-duration: 200ms;
+}
+
+/* Could not be loaded: the Travingat mark, dim. */
+.failed {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: inherit;
+  background: var(--color-black-800);
+  color: var(--color-black-500);
+}
+.failed svg {
+  width: min(4em, 50%);
+  height: auto;
+  fill: currentColor;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .image,
+  .skeleton,
+  .thumb {
+    transition: none;
+  }
+  .pulse,
+  .shimmer {
+    animation: none;
+  }
+}

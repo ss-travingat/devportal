@@ -1,0 +1,61 @@
+.flag {
+  position: relative;
+  display: inline-block;
+  flex-shrink: 0;
+  border-radius: var(--radius-flag);
+  background: var(--color-black-300) center / cover no-repeat;
+  vertical-align: middle;
+}
+.link {
+  cursor: pointer;
+}
+/* A flag is smaller than a fingertip: presses count 7px around it too. */
+.link::after {
+  content: '';
+  position: absolute;
+  inset: calc(-7em / 16);
+}
+/* In a row that reach covers part of the next flag. So each picture sits above every neighbour's reach. */
+.link::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+.flag:focus-visible {
+  outline: 2px solid var(--color-white-50);
+  outline-offset: 2px;
+}
+
+/* Sizes, as Figma's px over 16 */
+.size-xs {
+  width: calc(15em / 16);
+  height: calc(10em / 16);
+}
+.size-sm {
+  width: calc(20em / 16);
+  height: calc(13em / 16);
+  border-radius: calc(3em / 16);
+}
+.size-md {
+  width: calc(24em / 16);
+  height: calc(16em / 16);
+}
+.size-lg {
+  width: calc(26em / 16);
+  height: calc(17em / 16);
+}
+.size-xl {
+  width: calc(30em / 16);
+  height: calc(20em / 16);
+}
+
+/* After the sizes, so it also replaces the thumbnail's corners. */
+.radius-sm {
+  border-radius: var(--radius-sm);
+}
+
+/* Figma's shadow for a flag lying on a photo. */
+.on-photo {
+  box-shadow: calc(1.2em / 16) calc(1.2em / 16) calc(1.2em / 16) color-mix(in srgb, var(--color-black-950) 18%, transparent);
+}

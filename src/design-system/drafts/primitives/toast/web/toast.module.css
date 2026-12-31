@@ -1,0 +1,184 @@
+/* The card keeps the text size around it (1em = 16px); only the words change size. */
+.toast {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  border: 1px solid var(--color-black-300);
+  background: var(--color-black-800);
+  filter: drop-shadow(var(--shadow-toast));
+  color: var(--color-white-50);
+}
+.phone {
+  max-width: calc(344em / 16);
+  gap: var(--space-3);
+  /* Less the 1px edge, so the card and what is in it are Figma's sizes. */
+  padding: calc(var(--space-3) - 1px) calc(var(--space-4) - 1px) calc(var(--space-3) - 1px) calc(var(--space-3) - 1px);
+  border-radius: var(--radius-md);
+}
+.desktop {
+  max-width: calc(400em / 16);
+  gap: var(--space-4);
+  padding: calc(var(--space-4) - 1px);
+  border-radius: var(--radius-xl);
+}
+
+.circle {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: calc(36em / 16);
+  height: calc(36em / 16);
+  border: 1px solid;
+  border-radius: var(--radius-full);
+}
+.desktop .circle {
+  width: calc(42em / 16);
+  height: calc(42em / 16);
+}
+.circle svg {
+  width: calc(20em / 16);
+  height: calc(20em / 16);
+}
+.desktop .circle svg {
+  width: calc(22em / 16);
+  height: calc(22em / 16);
+}
+.error {
+  border-color: var(--color-error-ring);
+  background: var(--color-danger-950);
+  color: var(--color-danger-500);
+}
+.warning {
+  border-color: var(--color-caution-ring);
+  background: var(--color-warning-950);
+  color: var(--color-warning-500);
+}
+.success {
+  border-color: var(--color-success-ring);
+  background: var(--color-success-950);
+  color: var(--color-success-500);
+}
+.picture {
+  flex-shrink: 0;
+  width: calc(48em / 16);
+  height: calc(48em / 16);
+  border-radius: calc(9em / 16);
+  object-fit: cover;
+}
+.desktop .picture {
+  width: calc(64em / 16);
+  height: calc(64em / 16);
+  border-radius: var(--radius-md);
+}
+
+.text {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-right: var(--space-3);
+}
+.title,
+.message,
+.under {
+  margin: 0;
+  font-family: var(--font-family-text);
+  font-weight: var(--weight-regular);
+  overflow-wrap: break-word;
+}
+.title {
+  font-size: var(--font-size-text-sm);
+  line-height: var(--line-height-text-sm);
+  letter-spacing: var(--letter-spacing-text-sm);
+}
+.desktop .title {
+  font-size: var(--font-size-text-lg);
+  line-height: var(--line-height-text-lg);
+  letter-spacing: var(--letter-spacing-text-lg);
+}
+/* The website's 13px (15px on desktop) is between two styles of the type sheet; this takes the smaller one. */
+.message {
+  margin-top: calc(2em / 12);
+  color: var(--color-white-400);
+  font-size: var(--font-size-text-xs);
+  line-height: var(--line-height-text-xs);
+  letter-spacing: var(--letter-spacing-text-xs);
+}
+.desktop .message {
+  font-size: var(--font-size-text-sm);
+  line-height: var(--line-height-text-sm);
+  letter-spacing: var(--letter-spacing-text-sm);
+}
+/* The action under a message. */
+.under {
+  margin-top: calc(4em / 14);
+  font-size: var(--font-size-text-sm);
+  line-height: var(--line-height-text-sm);
+  letter-spacing: var(--letter-spacing-text-sm);
+}
+.desktop .under {
+  margin-top: calc(4em / 16);
+  font-size: var(--font-size-text-md);
+  line-height: var(--line-height-text-md);
+  letter-spacing: var(--letter-spacing-text-md);
+}
+/* Takes the size of the line it is in. */
+.action {
+  appearance: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  font: inherit;
+  letter-spacing: inherit;
+  color: var(--color-cyan-400);
+  cursor: pointer;
+}
+.action:hover {
+  color: var(--color-cyan-200);
+}
+
+.close {
+  position: absolute;
+  top: calc(7em / 16);
+  right: calc(7em / 16);
+  display: grid;
+  place-items: center;
+  width: calc(20em / 16);
+  height: calc(20em / 16);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  font: inherit;
+  color: var(--color-light-50);
+  cursor: pointer;
+  transition: color 150ms;
+}
+.desktop .close {
+  top: calc(11em / 16);
+  right: calc(11em / 16);
+  width: calc(24em / 16);
+  height: calc(24em / 16);
+}
+/* A 20px × is smaller than a fingertip: presses count around it too. */
+.close::after {
+  content: '';
+  position: absolute;
+  inset: calc(-7em / 16);
+}
+.close:hover {
+  color: var(--color-white-50);
+}
+.close svg {
+  width: 100%;
+  height: 100%;
+}
+.action:focus-visible,
+.close:focus-visible {
+  outline: 2px solid var(--color-white-50);
+  outline-offset: 2px;
+}

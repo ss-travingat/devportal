@@ -1,0 +1,226 @@
+/**
+ * A small stand-in for the Django backend, so the browser tests need no server and can never touch real files.
+ *
+ *   node e2e/stand-in-backend.mjs [port]
+ *
+ * Every date is counted back from NOW, so pages look the same on every run. Tests steer it through:
+ *   POST /__reset  everything as at the start      POST /__down, /__up  stop and start answering
+ *   GET  /__calls  the changes it was asked for since the last time this was read ("DELETE /api/media/m1/")
+ */
+import http from "node:http";
+
+const PORT = Number(process.argv[2] || 8099);
+export const NOW = Date.parse("2027-01-01T06:30:00Z");
+const ago = (minutes) => new Date(NOW - minutes * 60_000).toISOString();
+const list = (length, make) => Array.from({ length }, (_, i) => make(i));
+
+const FILES = ["kyoto-temple-morning.jpg", "IMG_2041.HEIC", "ladakh-road.png", "santorini.jpg", "goa-beach.jpg", "reel-final.mp4"];
+const isVideo = (i) => i % 6 === 5;
+
+const job = (i) => ({
+  id: `3f9c1a2b-77aa-4c1e-9f0${i % 10}-aa11bb22cc${String(i).padStart(2, "0")}`,
+  media_id: `m${i}`,
+  media_filename: FILES[i % 6],
+  media_type: isVideo(i) ? "VIDEO" : "IMAGE",
+  original_size: 4_200_000 + i * 310_000,
+  optimized_size: i % 4 === 3 ? null : 410_000 + i * 9_000,
+  duration_seconds: 2.4 + i,
+  job_type: isVideo(i) ? "VIDEO_PROCESSING" : "IMAGE_PROCESSING",
+  status: ["SUCCESS", "PROCESSING", "SUCCESS", "FAILURE", "PENDING"][i % 5],
+  attempts: 1,
+  started_at: ago(i * 7),
+  completed_at: ago(i * 7 - 1),
+  created_at: ago(i * 7 + 1),
+  error_message: i % 5 === 3 ? "HeadObject: 404 Not Found" : null,
+  logs: [{ stage: "Start", message: "Job started", timestamp: ago(i * 7) }],
+  thumbnails: [],
+});
+
+const asset = (i, changes = {}) => ({
+  id: `m${i}`,
+  status: i % 5 === 3 ? "ERROR" : "DONE",
+  media_type: isVideo(i) ? "VIDEO" : "IMAGE",
+  created_at: ago(i * 60),
+  deleted_at: null,
+  delete_reason: null,
+  original: { filename: FILES[i % 6], content_type: "image/jpeg", size: 4_200_000, width: 4032, height: 3024, url: null },
+  optimized: { url: null, file_size: 420_000, width: 2048, height: 1536 },
+  thumbnails: [],
+  jobs: [job(i)],
+  ...changes,
+});
+
+const binned = (i) =>
+  asset(i % 10, {
+    id: `r${i}`,
+    deleted_at: ago(i * 90),
+    delete_reason: "Deleted via admin API",
+    original: { ...asset(1).original, filename: `bin-${i}.jpg` },
+  });
+
+const service = (id, vendor, purpose, amount, status, tag) => ({
+  id,
+  vendor,
+  purpose,
+  plan: "Pro",
+  isFree: amount === "0.00",
+  amount,
+  currency: "USD",
+  billingFrequency: "Monthly",
+  nextBillingDate: `2027-01-1${id.slice(1)}`,
+  autoRenewal: "On",
+  status,
+  responsiblePerson: "",
+  tags: [tag],
+  createdAt: ago(90_000),
+  updatedAt: ago(99),
+});
+
+const upload = (i) => ({
+  id: `u${i}`,
+  filename: FILES[i],
+  original_size: 4_200_000,
+  optimized_size: 410_000,
+  savings_pct: 90,
+  has_thumbnail: true,
+  thumbnail_size: 30_000,
+  is_compressed: i % 2 === 0,
+  bucket_name: "travingat-assets",
+  asset_url: `https://cdn.travingat.com/assets/x${i}`,
+  status: "READY",
+  tag: "PERMANENT",
+  is_live: false,
+  is_permanent: true,
+  is_expired: false,
+  remaining_seconds: 0,
+  optimized_url: null,
+  thumbnail_url: null,
+  created_at: ago(i * 30),
+  completed_at: ago(i * 30),
+  expires_at: null,
+  purged_at: null,
+  logs: [],
+  error_message: null,
+});
+
+const FORMATS = [
+  { original_content_type: "image/jpeg", count: 14_210, total_size: 41e9 },
+  { original_content_type: "image/heic", count: 2_300, total_size: 9e9 },
+];
+const TOTALS = {
+  total_media: 17_191,
+  images_count: 17_020,
+  videos_count: 171,
+  saved_bytes: 51e9,
+  savings_pct: 87.4,
+  original_size: 58.3e9,
+  optimized_size: 7.3e9,
+  thumb_size: 2.1e9,
+  job_counts: { pending: 3, processing: 2, success: 18_231, failure: 14, retrying: 0 },
+  format_breakdown: FORMATS,
+  recent_jobs: [],
+};
+const BENCHMARKS = {
+  global: { total_assets: 17_191, total_variants: 51_000, original_size: 58e9, optimized_size: 7e9, saved_bytes: 51e9, format_breakdown: FORMATS },
+  recent_batches: list(4, (i) => ({
+    batch_id: `batch-00aa11bb${i}`,
+    user_handle: `traveller${i}`,
+    image_count: 12 + i,
+    start_time: ago(i * 200),
+    end_time: ago(i * 199),
+    total_duration_seconds: 40 + i,
+    avg_per_image: 0.8 + i / 3,
+  })),
+};
+const ORPHANS = {
+  orphans: list(12, (i) => ({ key: `featured/draft/old-${i}.avif`, url: "", size: 310_000 + i * 999, lastModified: ago(i * 9_000) })),
+  totalR2: 65_938,
+  totalReferenced: 65_926,
+  totalOrphaned: 12,
+  totalOrphanedBytes: 3.8e6,
+  scannedAt: ago(30),
+  minAgeHours: 24,
+};
+const SERVICES = [
+  service("s1", "Cloudflare", "CDN, storage and access", "25.00", "Active", "Infrastructure"),
+  service("s2", "Contabo", "Servers", "48.50", "Active", "Infrastructure"),
+  service("s3", "Vercel", "Devportal hosting", "0.00", "Active", "Hosting"),
+  service("s4", "Sentry", "Error tracking", "26.00", "Trial", "Monitoring"),
+  service("s5", "Framer", "Marketing site", "30.00", "Paused", "Website"),
+];
+
+const BIN_PAGE = 20;
+/** Any cookie value but this one is a signed-in admin. The code that signs in is 123456. */
+export const REFUSED_SESSION = "expired";
+let state;
+const reset = () => (state = { down: false, calls: [], bin: list(21, binned) });
+reset();
+
+const page = (results, count = results.length * 8) => ({ count, next: null, previous: null, results });
+
+function read(path, query) {
+  if (path.includes("/media/stats")) return TOTALS;
+  if (path.includes("recycle_bin")) {
+    const from = (Number(query.get("page") || 1) - 1) * BIN_PAGE;
+    return page(state.bin.slice(from, from + BIN_PAGE), state.bin.length);
+  }
+  if (path.includes("benchmarks")) return BENCHMARKS;
+  if (path.includes("/media/queue")) return page(list(12, job));
+  if (path.includes("orphans")) return ORPHANS;
+  if (path.includes("service-payments")) return SERVICES;
+  if (path.includes("uploads")) return { total: 4, uploads: list(4, upload) };
+  const one = path.match(/^\/api\/media\/m(\d+)/);
+  if (one) return asset(Number(one[1]));
+  if (path.startsWith("/api/media")) return page(list(12, (i) => asset(i)));
+  return {};
+}
+
+function change(method, path) {
+  if (path.includes("empty_recycle")) {
+    const count = state.bin.length;
+    state.bin = [];
+    return { status: `Successfully deleted ${count} items` };
+  }
+  if (path.includes("hard_delete")) state.bin.shift();
+  if (method === "DELETE") return null;
+  return { status: "success", jobs_purged: 14, assets_purged: 2 };
+}
+
+const server = http.createServer((request, response) => {
+  const { pathname: path, searchParams: query } = new URL(request.url, "http://stand-in");
+  const send = (body, status = 200, headers = {}) => {
+    response.writeHead(status, { "content-type": "application/json", ...headers });
+    response.end(body === null ? undefined : JSON.stringify(body));
+  };
+
+  if (path.startsWith("/__")) {
+    if (path === "/__reset") reset();
+    if (path === "/__down" || path === "/__up") state.down = path === "/__down";
+    const calls = state.calls;
+    if (path === "/__calls") state.calls = [];
+    return send(calls);
+  }
+
+  let body = "";
+  request.on("data", (part) => (body += part));
+  request.on("end", () => {
+    if (path === "/api/admin/session") {
+      const cookie = /(?:^|;\s*)admin_session=([^;]+)/.exec(request.headers.cookie ?? "")?.[1];
+      if (request.method === "DELETE") return send({ ok: true });
+      const signedIn = !!cookie && cookie !== REFUSED_SESSION;
+      return send(signedIn ? { authenticated: true, email: "admin@example.com", role: "admin" } : { authenticated: false }, signedIn ? 200 : 401);
+    }
+    if (path === "/api/admin/login/request-code") return send({ ok: true });
+    if (path === "/api/admin/login/verify") {
+      if (!body.includes("123456")) return send({ error: "That code is not right." }, 400);
+      return send({ ok: true }, 200, { "set-cookie": "admin_session=signed-in; Path=/; HttpOnly; SameSite=Lax" });
+    }
+    // Down for the data, not for the sign-in check: otherwise every page would only show the login.
+    if (state.down) return request.socket.destroy();
+    if (request.method === "GET") return send(read(path, query));
+    state.calls.push(`${request.method} ${path}`);
+    const answer = change(request.method, path);
+    return send(answer, answer === null ? 204 : 200);
+  });
+});
+server.listen(PORT, "127.0.0.1");
