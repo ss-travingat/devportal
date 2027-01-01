@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { toSortOut, versionStatus, type PolicyAnswer, type PolicyVersion } from "@/components/policies/policies";
+import { nextSteps, versionStatus, type PolicyAnswer, type PolicyVersion } from "@/components/policies/policies";
 
 const version = (changes: Partial<PolicyVersion> = {}): PolicyVersion => ({ version: "2026-12-30", important: true, summary: ["First."], text_url: "https://app.test/legal/a.pdf", text: "ok", people: 3, ...changes });
 const answer = (changes: Partial<PolicyAnswer> = {}): PolicyAnswer => ({
@@ -8,29 +8,24 @@ const answer = (changes: Partial<PolicyAnswer> = {}): PolicyAnswer => ({
   asking_members: "everyone",
   ...changes,
 });
-const titles = (changes: Partial<PolicyAnswer>) => toSortOut(answer(changes)).map(({ title }) => title);
+const steps = (changes: Partial<PolicyAnswer> = {}) => nextSteps(answer(changes)).map(({ status, done }) => [status, done]);
 
-describe("what is left to sort out", () => {
-  it("is nothing when the pages are public, the texts saved and members asked", () => {
-    expect(toSortOut(answer())).toEqual([]);
+describe("the next steps", () => {
+  it("are all done when the texts are saved, the pages public and members asked", () => {
+    expect(steps()).toEqual([["2 of 2 saved", true], ["2 of 2 public", true], ["On", true]]);
   });
 
-  it("names a page behind the password, a text nobody saved and a link without a file", () => {
+  it("count a text nobody saved, a link without a file, and a page behind the password", () => {
     expect(
-      titles({
+      steps({
         terms: { url: "", page: "locked", changes: [version({ version: "2027-02-01", text_url: "", text: undefined }), version({ text: "missing" })] },
-        privacy: { url: "", page: "missing", changes: [version()] },
+        asking_members: "nobody",
       }),
-    ).toEqual(["The Terms of service isn't public", "Terms of service, 1 Feb 2027: the text isn't saved", "Terms of service, 30 Dec 2026: the text isn't saved", "The Privacy policy page doesn't exist"]);
+    ).toEqual([["1 of 3 saved", false], ["1 of 2 public", false], ["Off", false]]);
   });
 
-  it("doesn't raise an alarm when a site only didn't answer", () => {
-    expect(titles({ terms: { url: "", page: "unknown", changes: [version({ text: "unknown" })] } })).toEqual([]);
-  });
-
-  it("says to switch the members' question on only when both pages are public", () => {
-    expect(toSortOut(answer({ asking_members: "nobody" }))[0].what).toContain("can be switched on");
-    expect(toSortOut(answer({ asking_members: "some", privacy: { url: "", page: "locked", changes: [version()] } })).at(-1)).toEqual({ title: "Only some members are asked to agree", what: "Switch it on (TERMS_ASK_MEMBERS) once both pages are public." });
+  it("don't call a page closed, or a text lost, when a site only didn't answer", () => {
+    expect(steps({ terms: { url: "", page: "unknown", changes: [version({ text: "unknown" })] }, asking_members: "some" })).toEqual([["2 of 2 saved", true], ["Couldn't check", false], ["On for some", false]]);
   });
 });
 

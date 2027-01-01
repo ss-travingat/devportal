@@ -1,116 +1,81 @@
 "use client";
 
-import { CircleAlert } from "lucide-react";
+import { Circle, CircleCheck } from "lucide-react";
 import Link from "next/link";
-import { dateOnly, EmptyState, ErrorState, LoadingState, NewTabLink, Page, PageHeader, ServerSwitch, StatusTag } from "@/components/ui";
-import { Tag, Text } from "@/design-system";
+import { dateOnly, DataTable, EmptyState, ErrorState, FilterTabs, LoadingState, NewTabLink, Page, PageHeader, ServerSwitch, StatusTag, type Column } from "@/components/ui";
+import { Text } from "@/design-system";
+import { useAddress } from "@/lib/use-address";
 import { changeServer, serverName, useServer } from "@/lib/use-server";
-import { DOCUMENTS, toSortOut, versionStatus, type PolicyAnswer, type PolicyDocument, type PolicyVersion } from "./policies";
+import { DOCUMENTS, nextSteps, versionStatus, type PolicyAnswer, type PolicyVersion } from "./policies";
 import styles from "./policies.module.css";
 import { NotReleased, usePolicies } from "./usePolicies";
 
-function ToSortOut({ answer }: { answer: PolicyAnswer }) {
-  const open = toSortOut(answer);
+/** One document at a time: its versions, newest first. */
+function Versions({ answer }: { answer: PolicyAnswer }) {
+  const { params, change } = useAddress();
+  const { id, name, answered } = DOCUMENTS.find((document) => document.id === params.get("tab")) ?? DOCUMENTS[0];
+  const { url, changes } = answer[id];
+  const columns: Column<PolicyVersion>[] = [
+    { key: "version", header: "Version", kind: "main", cell: ({ version }) => dateOnly(version) },
+    { key: "status", header: "Status", cell: (row) => <StatusTag status={versionStatus(changes, changes.indexOf(row))} /> },
+    {
+      key: "what",
+      header: "What changed",
+      cell: (row) => (row === changes.at(-1) ? "First version" : `${row.important ? "Important: " : ""}${row.summary.join(" ")}`),
+    },
+    { key: "people", header: answered, cell: ({ people }) => people.toLocaleString("en-US") },
+    { key: "text", header: "Saved text", cell: ({ text_url, text }) => (text_url && text !== "missing" ? <NewTabLink label="Read" href={text_url} /> : "Not saved") },
+  ];
   return (
-    <section aria-labelledby="to-sort-out" className={styles.section}>
-      <Text as="h2" variant="h7">
-        <span id="to-sort-out">To sort out</span>
-      </Text>
-      {open.length ? (
-        <ul className={`${styles.box} ${styles.open}`}>
-          {open.map(({ title, what }) => (
-            <li key={title}>
-              <CircleAlert size={18} aria-hidden />
-              <div>
-                <Text variant="text-sm" weight="medium">
-                  {title}
-                </Text>
-                <Text variant="text-sm" color="color-white-400">
-                  {what}
-                </Text>
-              </div>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <Text variant="text-sm" color="color-white-400">
-          Nothing. Both pages are public, every text is saved and members are asked to agree.
+    <div className={styles.section}>
+      <div className={styles.bar}>
+        <FilterTabs label="Document" tabs={DOCUMENTS.map((document) => ({ id: document.id, label: document.name }))} value={id} onChange={(tab) => change({ tab })} />
+        <NewTabLink label="Live page" href={url} />
+      </div>
+      <DataTable label={name} columns={columns} rows={changes} rowKey={({ version }) => version} empty="No versions" />
+    </div>
+  );
+}
+
+/** Gone once everything is done. */
+function NextSteps({ answer }: { answer: PolicyAnswer }) {
+  const steps = nextSteps(answer);
+  if (steps.every(({ done }) => done)) return null;
+  return (
+    <section aria-labelledby="next-steps" className={styles.section}>
+      <div className={styles.bar}>
+        <Text as="h2" variant="h7">
+          <span id="next-steps">Next steps</span>
         </Text>
-      )}
+        <Link href="/tech-docs/Explorer-Cards#versions-and-the-change-log" className={styles.link}>
+          How to do these
+        </Link>
+      </div>
+      <ol className={styles.steps}>
+        {steps.map(({ title, status, done }) => (
+          <li key={title} className={done ? styles.done : undefined}>
+            {done ? <CircleCheck size={18} aria-hidden /> : <Circle size={18} aria-hidden />}
+            <span>{title}</span>
+            <span className={styles.status}>{status}</span>
+          </li>
+        ))}
+      </ol>
     </section>
   );
 }
 
-function Version({ document, index, answered }: { document: PolicyDocument; index: number; answered: string }) {
-  const change: PolicyVersion = document.changes[index];
-  const first = index === document.changes.length - 1;
-  return (
-    <li className={styles.box}>
-      <div className={styles.top}>
-        <Text as="h3" variant="text-md" weight="semibold">
-          {dateOnly(change.version)}
-        </Text>
-        <StatusTag status={versionStatus(document.changes, index)} />
-        {!first && <Tag label={change.important ? "Important change" : "Small change"} size="sm" />}
-      </div>
-      <ul className={styles.summary}>
-        {change.summary.map((line) => (
-          <li key={line}>{line}</li>
-        ))}
-      </ul>
-      <div className={styles.foot}>
-        <Text variant="text-sm" color="color-white-400">
-          {`${change.people.toLocaleString("en-US")} ${change.people === 1 ? "person" : "people"} ${answered}`}
-        </Text>
-        {change.text_url && change.text !== "missing" ? (
-          <NewTabLink label="Read the saved text" href={change.text_url} />
-        ) : (
-          <Text variant="text-sm" color="color-white-400">
-            Text not saved
-          </Text>
-        )}
-      </div>
-    </li>
-  );
-}
-
-/** Every version of the Terms and the Privacy policy, to read and check, and what still has to be done about them. */
+/** Every version of the Terms and the Privacy policy, to read and check. */
 export function PoliciesView() {
   const server = useServer();
   const { data, error, isError, isFetching, refetch } = usePolicies();
   return (
     <div className="ds">
       <Page>
-        <PageHeader
-          title="Terms and privacy"
-          description="Every version of the Terms of service and the Privacy policy: what changed, the saved text, and how many people agreed."
-          actions={<ServerSwitch value={server} onChange={changeServer} />}
-        />
+        <PageHeader title="Terms and privacy" description="Every version, and how many people agreed to it." actions={<ServerSwitch value={server} onChange={changeServer} />} />
         {data ? (
           <div className={styles.page}>
-            <ToSortOut answer={data} />
-            {DOCUMENTS.map(({ id, name, answered }) => (
-              <section key={id} aria-labelledby={id} className={styles.section}>
-                <div className={styles.heading}>
-                  <Text as="h2" variant="h7">
-                    <span id={id}>{name}</span>
-                  </Text>
-                  <NewTabLink label="Open the live page" href={data[id].url} />
-                </div>
-                <ol className={styles.versions}>
-                  {data[id].changes.map(({ version }, i) => (
-                    <Version key={version} document={data[id]} index={i} answered={answered} />
-                  ))}
-                </ol>
-              </section>
-            ))}
-            <Text variant="text-sm" color="color-white-400">
-              To add a version, follow the steps in{" "}
-              <Link href="/tech-docs/Explorer-Cards#versions-and-the-change-log" className={styles.link}>
-                Versions and the change log
-              </Link>
-              .
-            </Text>
+            <Versions answer={data} />
+            <NextSteps answer={data} />
           </div>
         ) : error instanceof NotReleased ? (
           <EmptyState title="Not available yet">{`The versions show here after the next backend release on ${serverName(server)}.`}</EmptyState>

@@ -1,4 +1,4 @@
-import { dateOnly, type Status } from "@/components/ui";
+import type { Status } from "@/components/ui";
 
 /** "locked": behind the site password. "unknown": the site didn't answer clearly. */
 export type TextCheck = "ok" | "locked" | "missing" | "unknown";
@@ -32,8 +32,8 @@ export interface PolicyAnswer {
 }
 
 export const DOCUMENTS = [
-  { id: "terms", name: "Terms of service", answered: "agreed to this version" },
-  { id: "privacy", name: "Privacy policy", answered: "saw this version" },
+  { id: "terms", name: "Terms of service", answered: "Agreed" },
+  { id: "privacy", name: "Privacy policy", answered: "Seen by" },
 ] as const;
 
 const day = (now: Date) => now.toISOString().slice(0, 10);
@@ -45,25 +45,16 @@ export function versionStatus(changes: PolicyVersion[], index: number, now = new
   return changes.findIndex(({ version }) => version <= today) === index ? { label: "Live", tone: "live" } : { label: "Replaced", tone: "neutral" };
 }
 
-/** What someone still has to do, most urgent first. */
-export function toSortOut(answer: PolicyAnswer): { title: string; what: string }[] {
-  const open = DOCUMENTS.flatMap(({ id, name }) => {
-    const { page, changes } = answer[id];
-    return [
-      ...(page === "locked" ? [{ title: `The ${name} isn't public`, what: "Visitors are asked for the site password. Open the page to everyone in Framer." }] : []),
-      ...(page === "missing" ? [{ title: `The ${name} page doesn't exist`, what: "Its address answers \"not found\". Publish it in Framer." }] : []),
-      ...changes.flatMap(({ version, text_url, text }) => {
-        const title = `${name}, ${dateOnly(version)}: the text isn't saved`;
-        if (!text_url) return [{ title, what: "Save the page as a PDF before anyone edits it. Without it we can't show what people agreed to." }];
-        return text === "missing" ? [{ title, what: "The version has a link, but there is no PDF behind it." }] : [];
-      }),
-    ];
-  });
-  const closed = DOCUMENTS.some(({ id }) => answer[id].page !== "ok");
-  if (answer.asking_members !== "everyone")
-    open.push({
-      title: answer.asking_members === "some" ? "Only some members are asked to agree" : "Existing members aren't asked to agree yet",
-      what: closed ? "Switch it on (TERMS_ASK_MEMBERS) once both pages are public." : "Both pages are public, so it can be switched on (TERMS_ASK_MEMBERS=true).",
-    });
-  return open;
+/** What has to be done before existing members can be asked to agree, in order. */
+export function nextSteps({ terms, privacy, asking_members }: PolicyAnswer): { title: string; status: string; done: boolean }[] {
+  const versions = [...terms.changes, ...privacy.changes];
+  const saved = versions.filter(({ text_url, text }) => text_url && text !== "missing").length;
+  const pages = [terms.page, privacy.page];
+  const open = pages.filter((page) => page === "ok").length;
+  return [
+    { title: "Save every text as a PDF", status: `${saved} of ${versions.length} saved`, done: saved === versions.length },
+    // A site that didn't answer clearly is no alarm, but not public either.
+    { title: "Make both pages public in Framer", status: pages.includes("unknown") ? "Couldn't check" : `${open} of ${pages.length} public`, done: open === pages.length },
+    { title: "Ask existing members to agree", status: { everyone: "On", some: "On for some", nobody: "Off" }[asking_members], done: asking_members === "everyone" },
+  ];
 }
