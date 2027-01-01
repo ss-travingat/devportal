@@ -12,6 +12,8 @@ const SCREENS = [
   "src/components/docs",
   "src/components/changelog",
   "src/components/services",
+  "src/components/simulator",
+  "src/app/revenue-costs",
   "src/components/media-engine",
   "src/app/media-engine",
   "src/lib/use-server.ts",

@@ -1,6 +1,7 @@
 import {
   Activity,
   BookOpen,
+  Calculator,
   Component,
   Cpu,
   CreditCard,
@@ -48,6 +49,7 @@ export const NAV: NavGroup[] = [
     label: "Tools",
     links: [
       { label: "Services", href: "/service-payments", icon: CreditCard },
+      { label: "Revenue and costs", href: "/revenue-costs", icon: Calculator },
       { label: "Framer components", href: "/framer-components", icon: Component },
     ],
   },
