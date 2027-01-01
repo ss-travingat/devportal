@@ -108,7 +108,7 @@ The editor is the same multi-step builder creators use, with extra controls for 
 
 ## 5. Users and waitlist
 
-- **Users:** every registered account, with its Explorer Card and Featured Profile. Deleting a user here is a soft delete; it hides the user, their profile and their waitlist entry, and all can be restored.
+- **Users:** every registered account, with its Explorer Card and Featured Profile. Deleting a user here is a soft delete; it hides the user, their profile and their waitlist entry, and all can be restored for 30 days. Admin asks why first: **The member asked us to** sends them the deletion emails (see [Recycle bin](#6-recycle-bin)), **We are removing it** (spam, abuse, a fake account) sends nothing.
 - **Disable account** (in a user's details, under *Account*): signs the person out on every device at once and stops
   them signing in, with a reason kept for the team. Their profile and card stay as they are. **Enable account** undoes
   it. Sample accounts can't be disabled.
@@ -123,6 +123,19 @@ Users, profiles and waitlist entries removed in admin go to the recycle bin. Eac
 Deleting a profile takes its owner's Get Featured status off **published**: it follows any edit they still have in progress, otherwise it goes back to **draft** (approved, nothing built). Restoring the profile sets the status back from the profile.
 
 A nightly job (`core.celery.purge_recycle_bin_task`, runs at 02:00 UTC on the maintenance worker) permanently deletes any record whose `deleted_at` is older than 30 days, matching what the admin's countdown promises. Placeholder (sample) accounts are skipped. Each item is deleted on its own: one that fails is logged and skipped, the rest still go, and the job then reports the failure. Purging a profile whose owner is still active leaves the owner's waitlist entry. Until 14 Dec 2026 this job never ran (it was sent to a queue no worker read).
+
+**Emails to a member who asked to be deleted** (`users/deletion.py`, replies go to `hello@travingat.com`):
+
+| When | Email |
+| :--- | :---- |
+| At once | Your account is hidden and will be deleted on *date*. Reply to get it back. |
+| 7 days before | Your account will be deleted in 7 days. |
+| 24 hours before | Your account will be deleted in 24 hours. Reply now to keep it. |
+| Once deleted | Your account has been deleted. Also sent after a permanent delete by hand. |
+
+- **Someone has to read the replies the same day.** Only an admin can bring an account back, with **Restore**. Restoring stops the emails.
+- The nightly job never deletes them before a day has passed since the 24-hour email, so a missed night only makes it later.
+- Each deletion is a row in `users_accountdeletion`: why, which admin, and when each email went out. The address is removed from it once the account is gone. The bin shows the reason under **Why**; people deleted before January 2027 say *Not recorded*.
 
 **Permanent delete:**
 - **User:** deletes their waitlist entry, their Featured Profile with all its photo rows, their Explorer Card, then the user.
