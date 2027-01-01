@@ -71,7 +71,7 @@ export function LiveView({ tabs, onSimulate }: { tabs: ReactNode; onSimulate: (v
             items={[
               { label: "Users", value: count((one) => one.users.total) },
               { label: "Photos", value: count((one) => one.photos.total) },
-              { label: "We spend each month", value: typeof spend === "number" ? show(spend) : spend },
+              { label: "Monthly expenses", value: typeof spend === "number" ? show(spend) : spend },
             ]}
           />
         </section>

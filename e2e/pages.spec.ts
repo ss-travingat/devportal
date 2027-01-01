@@ -8,7 +8,7 @@ const PAGES: [string, string | RegExp][] = [
   ["/media-portal", "kyoto-temple-morning.jpg"],
   ["/media-moderation", /Live, recording only/],
   ["/service-payments", "Cloudflare"],
-  ["/revenue-costs", "We spend"],
+  ["/revenue-costs", "Monthly expenses"],
   ["/tech-docs", "Runbook"],
   ["/tech-docs/Runbook", "Runbook"],
   ["/changelog", /v0\.3/],

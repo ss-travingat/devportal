@@ -74,9 +74,9 @@ export function SimulatorView({ tabs }: { tabs: ReactNode }) {
         <section aria-label="Results" className={styles.results}>
           <Totals
             items={[
-              { label: "We earn", value: show(now.revenue) },
-              { label: "We spend", value: show(now.cost) },
-              { label: now.left < 0 ? "Loss" : "Profit", value: show(Math.abs(now.left)) },
+              { label: "Monthly revenue", value: show(now.revenue) },
+              { label: "Monthly expenses", value: show(now.cost) },
+              { label: now.left < 0 ? "Monthly deficit" : "Monthly surplus", value: show(Math.abs(now.left)) },
             ]}
           />
         </section>

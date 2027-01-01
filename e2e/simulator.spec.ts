@@ -15,7 +15,7 @@ test("numbers change the results, stay in the address, and can be reset", async 
   await expect(free).toHaveValue("100,000");
   await expect(page.getByText("Was 10,000")).toBeVisible();
   await page.getByRole("textbox", { name: "Subscribers paying yearly", exact: true }).fill("0");
-  await expect(results).toContainText("Loss");
+  await expect(results).toContainText("Monthly deficit");
   await page.getByRole("slider", { name: "Free users, slider" }).press("Home");
   await expect(free).toHaveValue("0");
   await page.getByRole("button", { name: "Reset" }).click();
@@ -70,7 +70,7 @@ test("live data shows today's numbers, and the simulator can start from them", a
   await page.goto("/revenue-costs?view=live");
   await page.getByRole("button", { name: "Try changes in the simulator" }).click();
   await expect(free).toHaveValue("412");
-  await expect(page.getByRole("region", { name: "Results" })).toContainText("Loss");
+  await expect(page.getByRole("region", { name: "Results" })).toContainText("Monthly deficit");
 });
 
 for (const [status, words] of [
