@@ -119,7 +119,7 @@ The database refuses to change or delete a row. One row per person per version.
 
 ### Versions and the change log
 
-The Terms and the Privacy policy have a version each: the date it starts. Every version is a `Change` in the backend's `users/policy_changes.py`, with what changed and whether it is important. [app.travingat.com/legal](https://app.travingat.com/legal) shows the whole list to anyone (from `GET /api/policies`). The team's view is [Terms and privacy](/policies) in devportal: also how many people agreed to each version, and whether its text is saved.
+The Terms and the Privacy policy have a version each: the date it starts. Every version is a `Change` in the backend's `users/policy_changes.py`, with what changed and whether it is important. [app.travingat.com/legal](https://app.travingat.com/legal) shows the whole list to anyone (from `GET /api/policies`). The team's view is [Terms and privacy](/policies) in devportal: each version with its number, its text and how many people agreed, and a change log of both. An important change gets a new whole number (2.0), a small one a point (1.1).
 
 | Change | What people see |
 | :--- | :--- |
@@ -129,9 +129,9 @@ The Terms and the Privacy policy have a version each: the date it starts. Every 
 
 **To publish a new version:**
 
-1. Save the text that is live now as a PDF in landing `public/legal/` (for example `terms-2026-12-30.pdf`), and put its address in that version's `text_url`. A test fails without it.
-2. Publish the new text in Framer, with the same date at its top.
-3. Add a `Change` at the top of the list and release the backend. With a date a few days ahead, people are told "starts on ...".
+1. Save the new text as a PDF in landing `public/legal/` (for example `terms-2027-02-01.pdf`).
+2. Publish the same text in Framer, with the same date at its top. The site in Framer isn't connected to our code: nothing checks that the two are the same.
+3. Add a `Change` at the top of the list with the PDF's address in `text_url` (a test fails without it), and release landing and the backend. With a date a few days ahead, people are told "starts on ...".
 
 **Existing members** (a card, an approved profile, or an earlier acceptance) meet the screen on `/explorercard`, `/edit/explorercard`, `/get-featured` and `/get-featured/create`. Their public pages stay open to visitors. Someone who doesn't agree can sign out, or write to hello@travingat.com to have the account deleted. Only the screen stops them: the API still saves for them.
 

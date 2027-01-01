@@ -17,8 +17,6 @@ export interface PolicyVersion {
 }
 
 export interface PolicyDocument {
-  /** The live page. */
-  url: string;
   /** Newest first. */
   changes: PolicyVersion[];
 }
@@ -36,9 +34,46 @@ export const DOCUMENTS = [
 
 const day = (now: Date) => now.toISOString().slice(0, 10);
 
-/** Live, not started yet, or replaced. */
+/** "2.1": an important change starts a new whole number, a small one adds to the second. */
+export function versionNumbers(changes: PolicyVersion[]): string[] {
+  let whole = 0;
+  let small = 0;
+  return changes
+    .toReversed()
+    .map(({ important }) => {
+      if (important || whole === 0) [whole, small] = [whole + 1, 0];
+      else small += 1;
+      return `${whole}.${small}`;
+    })
+    .toReversed();
+}
+
+export interface LogEntry {
+  name: string;
+  number: string;
+  version: string;
+  kind: "First version" | "Important" | "Small";
+  summary: string[];
+}
+
+/** Every version of both documents in one list, newest first. */
+export function changeLog(answer: PolicyAnswer): LogEntry[] {
+  return DOCUMENTS.flatMap(({ id, name }) => {
+    const { changes } = answer[id];
+    const numbers = versionNumbers(changes);
+    return changes.map(({ version, important, summary }, i): LogEntry => ({
+      name,
+      number: numbers[i],
+      version,
+      kind: i === changes.length - 1 ? "First version" : important ? "Important" : "Small",
+      summary,
+    }));
+  }).sort((a, b) => b.version.localeCompare(a.version));
+}
+
+/** The one in force, one that starts later, or a replaced one. travingat.com is in Framer, so this can't say what is on it. */
 export function versionStatus(changes: PolicyVersion[], index: number, now = new Date()): Status {
   const today = day(now);
   if (changes[index].version > today) return { label: "Starts later", tone: "waiting" };
-  return changes.findIndex(({ version }) => version <= today) === index ? { label: "Live", tone: "live" } : { label: "Replaced", tone: "neutral" };
+  return changes.findIndex(({ version }) => version <= today) === index ? { label: "Current", tone: "live" } : { label: "Replaced", tone: "neutral" };
 }
