@@ -41,9 +41,9 @@ export function useScenario(base: number | undefined) {
   }, [address]);
 
   const start: Values = { ...START, base: base ?? START.base };
-  const change = (values: Partial<Values>) =>
+  const change = (values: Partial<Values>, from?: Partial<Values>) =>
     setScenario((now) => {
-      const changed = { ...now.changed };
+      const changed = { ...(from ?? now.changed) };
       for (const [key, value] of Object.entries(values) as [Key, number][]) {
         const kept = within(key, value);
         if (kept === start[key]) delete changed[key];
@@ -56,7 +56,9 @@ export function useScenario(base: number | undefined) {
     start,
     changed: scenario.changed,
     rupees: scenario.rupees,
-    change,
+    change: (values: Partial<Values>) => change(values),
+    /** Only these differ from the start: whatever was changed before is gone. */
+    fill: (values: Partial<Values>) => change(values, {}),
     reset: () => setScenario((now) => ({ ...now, changed: {} })),
     setRupees: (rupees: boolean) => setScenario((now) => ({ ...now, rupees })),
     /** The link to this scenario, also while the address is still catching up. */

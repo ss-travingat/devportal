@@ -1,7 +1,7 @@
 "use client";
 
-import { Link2, RotateCcw } from "lucide-react";
-import { useState } from "react";
+import { Activity, Link2, RotateCcw } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { DataTable, FilterTabs, Page, PageHeader, StatusTag, Totals, useToast, type Column } from "@/components/ui";
 import { useServices } from "@/components/services/useServices";
 import { Button, Text } from "@/design-system";
@@ -10,18 +10,20 @@ import { Assumptions } from "./Assumptions";
 import { cash, gigabytes, short, shortCash, whole } from "./format";
 import { LineChart } from "./LineChart";
 import { breakEven, COSTS, growth, limits, month, type CostId, type Limit, type Month } from "./model";
+import { today, useUsage } from "./usage";
 import { useScenario } from "./useScenario";
 import styles from "./simulator.module.css";
 
 const NOT_COUNTED = ["Salaries and taxes", "Bigger plans for our other tools, such as Vercel and Sentry", "Making videos smaller: we haven't measured that yet, and members can't upload videos yet"];
 
-export function SimulatorView() {
+export function SimulatorView({ tabs }: { tabs: ReactNode }) {
   const { services, rate } = useServices();
   // Cloudflare's own bill is left out: storage and requests are worked out from the scenario.
   const paidFor = services.data?.filter((service) => !(service.liveCost && /cloudflare/i.test(service.vendor)));
   const real = (paidFor?.length && estimatedMonthlyUSD(paidFor, rate.data ?? null)) || undefined;
   const scenario = useScenario(real === undefined ? undefined : Math.round(real * 100) / 100);
   const toast = useToast();
+  const usage = useUsage();
   const { values, rupees } = scenario;
   const rupeeRate = rupees ? rate.data : undefined;
   const show = (usd: number) => cash(usd * (rupeeRate ?? 1), rupeeRate ? "INR" : "USD");
@@ -42,6 +44,18 @@ export function SimulatorView() {
           actions={
             <>
               <Button label="Reset" size="sm" variant="secondary" iconStart={<RotateCcw size={16} />} disabled={!Object.keys(scenario.changed).length} onPress={scenario.reset} />
+              {usage.data && (
+                <Button
+                  label="Start from today's numbers"
+                  size="sm"
+                  variant="secondary"
+                  iconStart={<Activity size={16} />}
+                  onPress={() => {
+                    scenario.fill(today(usage.data));
+                    toast({ kind: "success", title: "Today's users and photos were filled in" });
+                  }}
+                />
+              )}
               <Button
                 label="Copy link"
                 size="sm"
@@ -56,6 +70,7 @@ export function SimulatorView() {
             </>
           }
         />
+        <div className={styles.tabs}>{tabs}</div>
         <section aria-label="Results" className={styles.results}>
           <Totals
             items={[

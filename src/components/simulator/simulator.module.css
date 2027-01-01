@@ -1,6 +1,9 @@
 .results {
   font-variant-numeric: tabular-nums;
 }
+.tabs {
+  margin-bottom: var(--space-5);
+}
 .under,
 .top {
   display: flex;
@@ -300,6 +303,13 @@
   color: var(--color-white-400);
   font-size: var(--font-size-text-xs);
 }
+.lines .note {
+  grid-column: 1 / -1;
+  margin-top: calc(-1 * var(--space-2));
+  color: var(--color-white-400);
+  font-size: var(--font-size-text-xs);
+  font-weight: var(--weight-regular);
+}
 .lines dd {
   margin: 0;
   font-weight: var(--weight-medium);
@@ -311,11 +321,24 @@
   border-radius: var(--radius-full);
   background: var(--color-black-400);
 }
+.upgrades .bar {
+  margin: var(--space-3) 0 0;
+}
 .bar span {
   display: block;
   height: 100%;
   border-radius: 0 var(--radius-full) var(--radius-full) 0;
   background: var(--color-amber-600);
+}
+.link {
+  border-radius: var(--radius-sm);
+  color: var(--color-white-50);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.link:focus-visible {
+  outline: 2px solid var(--color-white-50);
+  outline-offset: 2px;
 }
 .sum {
   padding-top: var(--space-4);

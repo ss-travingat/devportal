@@ -6,7 +6,7 @@ Travingat's internal developer portal at `devportal.travingat.com`:
 - **Asset uploads** (`/media-portal`): pictures for our sites and emails, each with a public address that stays the same
 - **Photo moderation** (`/media-moderation`): where the automatic photo check stands, and its report
 - **Services** (`/service-payments`): what we pay for, renewals and spend
-- **Revenue and costs** (`/revenue-costs`): try out users, prices and media, and see what Travingat would earn and cost
+- **Revenue and costs** (`/revenue-costs`): try out users, prices and media, and see what Travingat would earn and cost, or look at today's real numbers under Live data
 - **Framer components** (`/framer-components`): try and download the code components of the Framer site
 - **Changelog** (`/changelog`): what each release changed
 - **Tech docs** (`/tech-docs`): architecture, data model, Media Engine, product flows, and the Runbook for outages, database restores and server moves. Sources are in [`src/docs/`](src/docs).

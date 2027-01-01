@@ -163,6 +163,17 @@ const LIVE = {
     { family: "Replays", name: "Replays", unit: "replays", quantity: 48, cost: "0.00" },
   ],
 };
+const USAGE = {
+  countedAt: ago(0),
+  newDays: 30,
+  activeDays: 14,
+  users: { total: 412, new: 57, active: 138 },
+  photos: { total: 17_020, new: 1_240, ofUsers: 14_008 },
+  videos: { total: 171 },
+  storedBytes: { photos: 8.4e9, videos: 1.1e9, deleted: 0.3e9 },
+  photoChecks: { on: true, thisMonth: 1_240, limit: 20_000 },
+  emails: { today: 372, limit: 500 },
+};
 const SERVICES = [
   service("s1", "Cloudflare", "CDN, storage and access", "25.00", "Active", "Infrastructure"),
   service("s2", "Contabo", "Servers", "48.50", "Active", "Infrastructure"),
@@ -202,6 +213,7 @@ function read(path, query) {
   if (path.includes("orphans"))
     // Deleting makes the backend forget its scan until the next one.
     return state.scans ? { ...ORPHANS, orphans: state.unused, totalOrphaned: state.unused.length, totalOrphanedBytes: state.unused.reduce((sum, { size }) => sum + size, 0), scannedAt: ago(30 - state.scans) } : { pending: true };
+  if (path.includes("/devportal/usage")) return USAGE;
   if (path.includes("service-payments")) return state.services;
   if (path.includes("uploads")) return { total: state.uploads.length, uploads: state.uploads };
   const one = path.match(/^\/api\/media\/m(\d+)/);

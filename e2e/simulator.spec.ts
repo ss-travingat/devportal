@@ -47,3 +47,40 @@ test("the chart is read with the arrow keys, and as a table", async ({ signedIn:
   await expect(page.getByText("88,296").filter({ visible: true })).toBeVisible();
   await fitsTheScreen(page);
 });
+
+test("live data shows today's numbers, and the simulator can start from them", async ({ signedIn: page }) => {
+  await page.goto("/revenue-costs?free=5000&currency=INR");
+  await page.getByRole("button", { name: "Live data" }).click();
+  await expect(page).toHaveURL(/\?view=live&currency=INR$/);
+  await page.getByRole("button", { name: "USD" }).click();
+  const today = page.getByRole("region", { name: "Today" });
+  await expect(today).toContainText("412");
+  await expect(today).toContainText("$73.50");
+  await expect(page.getByRole("region", { name: "How close are we to our limits?" })).toContainText("372 of 500 sent today");
+  await expect(page.getByRole("region", { name: "Not available yet" })).toContainText("What we earn");
+  await fitsTheScreen(page);
+  // The scenario is still there after a look at Live data.
+  const free = page.getByRole("textbox", { name: "Free users", exact: true });
+  await page.getByRole("button", { name: "Simulator", exact: true }).click();
+  await expect(free).toHaveValue("5,000");
+  await expect(page).toHaveURL(/\?free=5000$/);
+  await page.getByRole("button", { name: "Start from today's numbers" }).click();
+  await expect(free).toHaveValue("412");
+  await expect(page.getByRole("textbox", { name: "Photos of a free user" })).toHaveValue("34");
+  await page.goto("/revenue-costs?view=live");
+  await page.getByRole("button", { name: "Try changes in the simulator" }).click();
+  await expect(free).toHaveValue("412");
+  await expect(page.getByRole("region", { name: "Results" })).toContainText("Loss");
+});
+
+for (const [status, words] of [
+  [404, "Users and photos aren't available yet"],
+  [502, "Users and photos couldn't be loaded"],
+] as const)
+  test(`live data still shows what we pay when the counts answer ${status}`, async ({ signedIn: page }) => {
+    await page.route("**/api/usage", (route) => route.fulfill({ status, json: {} }));
+    await page.goto("/revenue-costs?view=live");
+    await expect(page.getByText(words)).toBeVisible();
+    await expect(page.getByRole("region", { name: "Where does the money go?" })).toContainText("Contabo");
+    await expect(page.getByRole("button", { name: "Try changes in the simulator" })).toBeDisabled();
+  });
