@@ -37,6 +37,12 @@
 .done {
   color: var(--color-white-400);
 }
+.text {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
+}
 .link {
   border-radius: var(--radius-sm);
   color: var(--color-white-300);

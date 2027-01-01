@@ -1,4 +1,5 @@
 /** Terms and privacy: every version, its saved text, and the next steps. */
+import { readFileSync } from "node:fs";
 import { backend, expect, fitsTheScreen, test } from "./helpers";
 
 test("shows one document at a time, and the next steps", async ({ signedIn: page }) => {
@@ -11,6 +12,9 @@ test("shows one document at a time, and the next steps", async ({ signedIn: page
   await expect(rows.last()).toContainText("First version");
   await expect(rows.last()).toContainText("24");
   await expect(rows.last().getByRole("link", { name: "Read" })).toHaveAttribute("href", /\/legal\/terms-2026-12-30\.pdf$/);
+  const [file] = await Promise.all([page.waitForEvent("download"), rows.last().getByRole("link", { name: "Download PDF" }).click()]);
+  expect(file.suggestedFilename()).toBe("travingat-terms-2026-12-30.pdf");
+  expect(readFileSync(await file.path(), "utf8")).toBe("%PDF-1.4 /site/legal/terms-2026-12-30.pdf");
   // The stand-in's Terms page is public and its Privacy policy asks for a password; one link has no PDF behind it.
   await expect(page.getByRole("region", { name: "Next steps" }).getByRole("listitem")).toHaveText([/PDF.*2 of 3 saved$/, /public.*1 of 2 public$/, /agree.*Off$/]);
   await fitsTheScreen(page);
@@ -26,6 +30,17 @@ test("shows one document at a time, and the next steps", async ({ signedIn: page
 
   await page.getByRole("link", { name: "How to do these" }).click();
   await expect(page.getByRole("heading", { name: "Versions and the change log" })).toBeInViewport();
+});
+
+test("only gives out saved texts, and only to someone signed in", async ({ signedIn: page, playwright, baseURL }) => {
+  const ask = async (query: string) => (await page.request.get(`/api/policies/download?${query}`)).status();
+  expect(await ask("document=terms&version=2026-12-30")).toBe(200);
+  expect(await ask("document=terms&version=2020-01-01")).toBe(404);
+  expect(await ask("document=privacy&version=2026-12-30")).toBe(502); // a link, but no PDF behind it
+  expect(await ask("document=https://example.com&version=2026-12-30")).toBe(400);
+  const stranger = await playwright.request.newContext({ baseURL });
+  expect((await stranger.get("/api/policies/download?document=terms&version=2026-12-30")).status()).toBe(401);
+  await stranger.dispose();
 });
 
 test("says so when the server doesn't have the versions yet", async ({ signedIn: page }) => {

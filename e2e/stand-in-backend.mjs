@@ -295,6 +295,10 @@ const server = http.createServer((request, response) => {
 
   if (path.startsWith("/site/")) {
     const pdf = path.includes("/legal/terms-");
+    if (pdf && request.method === "GET") {
+      response.writeHead(200, { "content-type": "application/pdf" });
+      return response.end(`%PDF-1.4 ${path}`);
+    }
     return send(null, path === "/site/privacy" ? 401 : pdf || path === "/site/terms" ? 200 : 404, { "content-type": pdf ? "application/pdf" : "text/html" });
   }
 

@@ -24,7 +24,23 @@ function Versions({ answer }: { answer: PolicyAnswer }) {
       cell: (row) => (row === changes.at(-1) ? "First version" : `${row.important ? "Important: " : ""}${row.summary.join(" ")}`),
     },
     { key: "people", header: answered, cell: ({ people }) => people.toLocaleString("en-US") },
-    { key: "text", header: "Saved text", cell: ({ text_url, text }) => (text_url && text !== "missing" ? <NewTabLink label="Read" href={text_url} /> : "Not saved") },
+    {
+      key: "text",
+      header: "Saved text",
+      cell: ({ version, text_url, text }) =>
+        text_url && text !== "missing" ? (
+          <span className={styles.text}>
+            <NewTabLink label="Read" href={text_url} />
+            {text === "ok" && (
+              <a href={`/api/policies/download?document=${id}&version=${version}`} download className={styles.link}>
+                Download PDF
+              </a>
+            )}
+          </span>
+        ) : (
+          "Not saved"
+        ),
+    },
   ];
   return (
     <div className={styles.section}>
