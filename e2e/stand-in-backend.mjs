@@ -174,7 +174,7 @@ const USAGE = {
   photoChecks: { on: true, thisMonth: 1_240, limit: 20_000 },
   emails: { today: 372, limit: 500 },
 };
-// Their pages are here too: devportal looks whether they can be opened.
+// Their PDFs are here too: devportal looks whether they can be opened.
 const SITE = `http://127.0.0.1:${PORT}`;
 const POLICIES = {
   asking_members: "nobody",
@@ -299,7 +299,7 @@ const server = http.createServer((request, response) => {
       response.writeHead(200, { "content-type": "application/pdf" });
       return response.end(`%PDF-1.4 ${path}`);
     }
-    return send(null, path === "/site/privacy" ? 401 : pdf || path === "/site/terms" ? 200 : 404, { "content-type": pdf ? "application/pdf" : "text/html" });
+    return send(null, pdf ? 200 : 404, { "content-type": pdf ? "application/pdf" : "text/html" });
   }
 
   let body = "";

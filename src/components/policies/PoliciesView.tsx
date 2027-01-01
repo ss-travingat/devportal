@@ -1,12 +1,9 @@
 "use client";
 
-import { Circle, CircleCheck } from "lucide-react";
-import Link from "next/link";
 import { dateOnly, DataTable, EmptyState, ErrorState, FilterTabs, LoadingState, NewTabLink, Page, PageHeader, ServerSwitch, StatusTag, type Column } from "@/components/ui";
-import { Text } from "@/design-system";
 import { useAddress } from "@/lib/use-address";
 import { changeServer, serverName, useServer } from "@/lib/use-server";
-import { DOCUMENTS, nextSteps, versionStatus, type PolicyAnswer, type PolicyVersion } from "./policies";
+import { DOCUMENTS, versionStatus, type PolicyAnswer, type PolicyVersion } from "./policies";
 import styles from "./policies.module.css";
 import { NotReleased, usePolicies } from "./usePolicies";
 
@@ -53,33 +50,6 @@ function Versions({ answer }: { answer: PolicyAnswer }) {
   );
 }
 
-/** Gone once everything is done. */
-function NextSteps({ answer }: { answer: PolicyAnswer }) {
-  const steps = nextSteps(answer);
-  if (steps.every(({ done }) => done)) return null;
-  return (
-    <section aria-labelledby="next-steps" className={styles.section}>
-      <div className={styles.bar}>
-        <Text as="h2" variant="h7">
-          <span id="next-steps">Next steps</span>
-        </Text>
-        <Link href="/tech-docs/Explorer-Cards#versions-and-the-change-log" className={styles.link}>
-          How to do these
-        </Link>
-      </div>
-      <ol className={styles.steps}>
-        {steps.map(({ title, status, done }) => (
-          <li key={title} className={done ? styles.done : undefined}>
-            {done ? <CircleCheck size={18} aria-hidden /> : <Circle size={18} aria-hidden />}
-            <span>{title}</span>
-            <span className={styles.status}>{status}</span>
-          </li>
-        ))}
-      </ol>
-    </section>
-  );
-}
-
 /** Every version of the Terms and the Privacy policy, to read and check. */
 export function PoliciesView() {
   const server = useServer();
@@ -89,10 +59,7 @@ export function PoliciesView() {
       <Page>
         <PageHeader title="Terms and privacy" description="Every version, and how many people agreed to it." actions={<ServerSwitch value={server} onChange={changeServer} />} />
         {data ? (
-          <div className={styles.page}>
-            <Versions answer={data} />
-            <NextSteps answer={data} />
-          </div>
+          <Versions answer={data} />
         ) : error instanceof NotReleased ? (
           <EmptyState title="Not available yet">{`The versions show here after the next backend release on ${serverName(server)}.`}</EmptyState>
         ) : isError ? (

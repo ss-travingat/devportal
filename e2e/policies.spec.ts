@@ -1,8 +1,8 @@
-/** Terms and privacy: every version, its saved text, and the next steps. */
+/** Terms and privacy: every version, and its saved text. */
 import { readFileSync } from "node:fs";
 import { backend, expect, fitsTheScreen, test } from "./helpers";
 
-test("shows one document at a time, and the next steps", async ({ signedIn: page }) => {
+test("shows one document at a time", async ({ signedIn: page }) => {
   await page.goto("/policies");
   const terms = page.getByRole("table", { name: "Terms of service" });
   const rows = terms.getByRole("row").filter({ has: page.getByRole("cell") });
@@ -15,8 +15,6 @@ test("shows one document at a time, and the next steps", async ({ signedIn: page
   const [file] = await Promise.all([page.waitForEvent("download"), rows.last().getByRole("link", { name: "Download PDF" }).click()]);
   expect(file.suggestedFilename()).toBe("travingat-terms-2026-12-30.pdf");
   expect(readFileSync(await file.path(), "utf8")).toBe("%PDF-1.4 /site/legal/terms-2026-12-30.pdf");
-  // The stand-in's Terms page is public and its Privacy policy asks for a password; one link has no PDF behind it.
-  await expect(page.getByRole("region", { name: "Next steps" }).getByRole("listitem")).toHaveText([/PDF.*2 of 3 saved$/, /public.*1 of 2 public$/, /agree.*Off$/]);
   await fitsTheScreen(page);
 
   await page.getByRole("button", { name: "Privacy policy" }).click();
@@ -27,9 +25,6 @@ test("shows one document at a time, and the next steps", async ({ signedIn: page
   await page.reload(); // the tab is in the address
   await expect(privacy).toBeVisible();
   await fitsTheScreen(page);
-
-  await page.getByRole("link", { name: "How to do these" }).click();
-  await expect(page.getByRole("heading", { name: "Versions and the change log" })).toBeInViewport();
 });
 
 test("only gives out saved texts, and only to someone signed in", async ({ signedIn: page, playwright, baseURL }) => {

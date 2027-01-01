@@ -119,7 +119,7 @@ The database refuses to change or delete a row. One row per person per version.
 
 ### Versions and the change log
 
-The Terms and the Privacy policy have a version each: the date it starts. Every version is a `Change` in the backend's `users/policy_changes.py`, with what changed and whether it is important. [app.travingat.com/legal](https://app.travingat.com/legal) shows the whole list to anyone (from `GET /api/policies`). The team's view is [Terms and privacy](/policies) in devportal: also how many people agreed to each version, and a list of what is missing (a page that isn't public, a text nobody saved, a link without a PDF).
+The Terms and the Privacy policy have a version each: the date it starts. Every version is a `Change` in the backend's `users/policy_changes.py`, with what changed and whether it is important. [app.travingat.com/legal](https://app.travingat.com/legal) shows the whole list to anyone (from `GET /api/policies`). The team's view is [Terms and privacy](/policies) in devportal: also how many people agreed to each version, and whether its text is saved.
 
 | Change | What people see |
 | :--- | :--- |
