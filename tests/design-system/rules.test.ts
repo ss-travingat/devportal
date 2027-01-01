@@ -19,6 +19,8 @@ const SCREENS = [
   "src/lib/use-server.ts",
   "src/components/uploads",
   "src/components/moderation",
+  "src/components/policies",
+  "src/app/policies",
   "src/components/framer/ComponentPreview.tsx",
   "src/components/framer/preview.module.css",
   "src/app/media-portal",

@@ -1,5 +1,5 @@
 // Which backend the media pages (Media engine, Asset uploads, a file
-// on its own page) and the Framer component previews talk to. Chosen with
+// on its own page), Terms and privacy, and the Framer component previews talk to. Chosen with
 // <ServerSwitch>, kept in a cookie so the Next.js API routes see it too.
 // Everything else (sign-in, session check, Service Payments) always uses
 // production.
@@ -18,6 +18,7 @@ export const DEV_SWITCHABLE_PATHS = [
   '/api/media',
   '/api/internal/devportal/media',
   '/api/profiles/orphans',
+  '/api/internal/devportal/policies',
   '/api/upload/presign', // the Media Engine test upload (test-upload route)
 ];
 

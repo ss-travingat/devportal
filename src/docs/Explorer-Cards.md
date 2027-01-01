@@ -3,7 +3,7 @@ title: Explorer Cards — Shareable Travel Passport
 description: How a traveler creates, edits and shares an Explorer Card, what the card stores versus what it reads from the user, and how card and profile photos and countries relate.
 category: Product
 author: Travingat Engineering
-updatedAt: 2026-12-30
+updatedAt: 2027-01-01
 ---
 
 # Explorer Cards — Shareable Travel Passport
@@ -25,7 +25,7 @@ flowchart LR
 ## 1. Creating and editing
 
 1. The visitor verifies their email with a one-time code. This creates (or signs in to) their user account.
-   Someone without a card then accepts the Terms: an unticked box, "I am 18 or over and I agree to the Terms of service. I have read the Privacy policy.", and **Accept and continue**. The editor opens only after that. People who already have a card are not asked. See "Terms acceptance" below.
+   Someone without a card then accepts the Terms: an unticked box, "I am 18 or over and I agree to the Terms of service. I have read the Privacy policy.", and **Accept and continue**. The editor opens only after that. People who already have a card are asked only once `TERMS_ASK_MEMBERS` is on. See "Terms acceptance" below.
 2. They fill in one form, in three steps (the same form on phone and desktop, with Back and Next; **Create** or **Update** is on step 3 only):
    - a profile photo and a cover photo (up to 20 MB each; JPG, PNG, WebP, AVIF, GIF or HEIC. SVG and other formats are refused when picked, with a message saying which to use);
    - name, **username** and home country;
@@ -108,15 +108,36 @@ Each acceptance is one row in `users_termsacceptance`, kept as evidence:
 
 - **Who:** user id and email (both copied, so the row outlives the account).
 - **What:** Terms and Privacy policy version, the exact words next to the box and on the button, and the two links.
-- **When and how:** server time, IP address, browser, the sign-in (session id) and when its email code was verified, and where it happened (`surface`: `explorer_card` or `get_featured`).
+- **When and how:** server time, IP address, browser, the sign-in (session id) and when its email code was verified, and where it happened (`surface`: `explorer_card`, `get_featured` or `member_update`).
 
 The database refuses to change or delete a row. One row per person per version.
 
 - **Look someone up:** `python manage.py terms_acceptance <email or user id>` in the backend container prints their rows as JSON.
-- **When the Terms change:** publish them, keep a dated PDF copy of the Terms and Privacy policy (the row names a version; the PDF shows what it said), then change `TERMS_VERSION` / `PRIVACY_VERSION` in `users/terms.py`. People without a card, and new Get Featured applicants, are asked again.
 - **Enforced by the backend:** a first card is refused with 403 `terms_required` until accepted. `TERMS_ENFORCE=false` turns the refusal off.
 - **Get Featured asks too:** the box sits above Submit on the application form, on the app page and in the Framer component. Accepting once covers both. An application without a tick is refused only with `TERMS_ENFORCE_GET_FEATURED=true`: set it after the Framer component with the box is published, because the older one sends no tick.
-- **Not asked yet:** the waitlist, people who already have a card, and people approved for Get Featured before the box existed.
+- **Not asked:** the waitlist.
+
+### Versions and the change log
+
+The Terms and the Privacy policy have a version each: the date it starts. Every version is a `Change` in the backend's `users/policy_changes.py`, with what changed and whether it is important. [app.travingat.com/legal](https://app.travingat.com/legal) shows the whole list to anyone (from `GET /api/policies`). The team's view is [Terms and privacy](/policies) in devportal: also how many people agreed to each version, and a list of what is missing (a page that isn't public, a text nobody saved, a link without a PDF).
+
+| Change | What people see |
+| :--- | :--- |
+| Small (a typo, a clearer sentence) | Only a line on `/legal` |
+| Important, Terms | Members tick the box again before a signed-in page opens. First cards and Get Featured applications ask again too |
+| Important, Privacy policy | Members see once what changed, with a **Continue** button. This isn't consent: a use of data that needs consent asks separately |
+
+**To publish a new version:**
+
+1. Save the text that is live now as a PDF in landing `public/legal/` (for example `terms-2026-12-30.pdf`), and put its address in that version's `text_url`. A test fails without it.
+2. Publish the new text in Framer, with the same date at its top.
+3. Add a `Change` at the top of the list and release the backend. With a date a few days ahead, people are told "starts on ...".
+
+**Existing members** (a card, an approved profile, or an earlier acceptance) meet the screen on `/explorercard`, `/edit/explorercard`, `/get-featured` and `/get-featured/create`. Their public pages stay open to visitors. Someone who doesn't agree can sign out, or write to hello@travingat.com to have the account deleted. Only the screen stops them: the API still saves for them.
+
+**`TERMS_ASK_MEMBERS`** (backend) switches that screen on. It is **off** when unset. `true` asks everyone; a list of emails and `@domains` (`deva@travingat.com,@travingat.com`) asks only those, to try it first. Turn it on only when travingat.com/terms and /privacy are open to the public.
+
+A Privacy notice someone has seen is a row in `users_privacynotice` (user, version, time). It is only there so it isn't shown twice, and it goes with the account.
 
 ---
 
@@ -134,6 +155,8 @@ The database refuses to change or delete a row. One row per person per version.
 | Endpoint | Purpose |
 | :--- | :--- |
 | `POST /api/auth/accept-terms` | `{accepted: true, version}` from the signed-in person; records the acceptance. 409 `terms_changed` when `version` is not the current one. What to show comes from the `terms` block of `/api/auth/me` |
+| `POST /api/auth/privacy-notice` | `{version}` from the signed-in person, who pressed Continue on the notice about a changed Privacy policy. 409 `privacy_changed` when `version` is not the current one. What to show comes from the `policyUpdate` block of `/api/auth/me` |
+| `GET /api/policies` | Every version of the Terms and the Privacy policy, newest first. Public |
 | `POST /api/explorercard` | Create or update the signed-in user's card (multipart; `username` is required for a card that has none, refused with 409 when taken or in its cooldown, and the response includes `username_changeable_at`; `visitedCountries` is a JSON list of up to 300 names or codes). Photos are sent as `existingProfileImage` / `existingCoverImage` URLs (the browser uploads to storage first); they must be `http(s)` links of at most 1,024 characters, so a temporary `blob:` address is refused. `cardStyle`, when sent, must be Classic, Minimal or Adventure. A first card is refused (403 `terms_required`) until the Terms are accepted. A rejected request saves nothing |
 | `GET /api/explorercard/<id>` | Read a card by card id, profile id, user id, id prefix or handle. Public (it backs the share page), so the response has **no email**: only the owner and admins get it. A deleted account's card is not served |
 | `PATCH /api/explorercard/<id>` | `card_style` (Classic, Minimal or Adventure; the style the public link shows), by the owner or an admin. `show_badge` (the Founding Explorer badge, a real boolean) is **admin only**: the card editor never offers it, so the owner can't grant it to themselves |

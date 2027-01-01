@@ -10,6 +10,7 @@ import {
   House,
   ImageUp,
   Palette,
+  Scale,
   ShieldCheck,
   Users,
   type LucideIcon,
@@ -43,6 +44,7 @@ export const NAV: NavGroup[] = [
     links: [
       { label: "Tech docs", href: "/tech-docs", icon: BookOpen },
       { label: "Changelog", href: "/changelog", icon: History },
+      { label: "Terms and privacy", href: "/policies", icon: Scale },
     ],
   },
   {

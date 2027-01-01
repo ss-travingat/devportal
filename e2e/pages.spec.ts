@@ -13,6 +13,7 @@ const PAGES: [string, string | RegExp][] = [
   ["/tech-docs/Runbook", "Runbook"],
   ["/changelog", /v0\.3/],
   ["/changelog/v0.3", /v0\.3/],
+  ["/policies", "Clearer words about photos."],
   ["/framer-components", /Get Featured/],
 ];
 

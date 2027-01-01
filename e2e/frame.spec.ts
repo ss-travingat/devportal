@@ -3,7 +3,7 @@ import { expect, fitsTheScreen, test } from "./helpers";
 
 test("the menu opens every page and marks the open one", async ({ signedIn: page, isMobile }) => {
   await page.goto("/");
-  for (const name of ["Media engine", "Asset uploads", "Photo moderation", "Tech docs", "Changelog", "Services", "Revenue and costs", "Framer components"]) {
+  for (const name of ["Media engine", "Asset uploads", "Photo moderation", "Tech docs", "Changelog", "Terms and privacy", "Services", "Revenue and costs", "Framer components"]) {
     if (isMobile) await page.getByRole("button", { name: "Open menu" }).click();
     const link = page.getByRole("navigation", { name: "Main" }).filter({ visible: true }).getByRole("link", { name, exact: true });
     await link.click();

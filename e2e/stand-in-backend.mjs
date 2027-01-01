@@ -174,6 +174,22 @@ const USAGE = {
   photoChecks: { on: true, thisMonth: 1_240, limit: 20_000 },
   emails: { today: 372, limit: 500 },
 };
+// Their pages are here too: devportal looks whether they can be opened.
+const SITE = `http://127.0.0.1:${PORT}`;
+const POLICIES = {
+  asking_members: "nobody",
+  terms: {
+    url: `${SITE}/site/terms`,
+    changes: [
+      { version: "2027-01-01", important: false, summary: ["Clearer words about photos."], text_url: `${SITE}/site/legal/terms-2027-01-01.pdf`, people: 1 },
+      { version: "2026-12-30", important: true, summary: ["The first version in this history."], text_url: `${SITE}/site/legal/terms-2026-12-30.pdf`, people: 24 },
+    ],
+  },
+  privacy: {
+    url: `${SITE}/site/privacy`,
+    changes: [{ version: "2026-12-30", important: true, summary: ["The first version in this history."], text_url: `${SITE}/site/legal/nothing.pdf`, people: 25 }],
+  },
+};
 const SERVICES = [
   service("s1", "Cloudflare", "CDN, storage and access", "25.00", "Active", "Infrastructure"),
   service("s2", "Contabo", "Servers", "48.50", "Active", "Infrastructure"),
@@ -214,6 +230,7 @@ function read(path, query) {
     // Deleting makes the backend forget its scan until the next one.
     return state.scans ? { ...ORPHANS, orphans: state.unused, totalOrphaned: state.unused.length, totalOrphanedBytes: state.unused.reduce((sum, { size }) => sum + size, 0), scannedAt: ago(30 - state.scans) } : { pending: true };
   if (path.includes("/devportal/usage")) return USAGE;
+  if (path.includes("/devportal/policies")) return POLICIES;
   if (path.includes("service-payments")) return state.services;
   if (path.includes("uploads")) return { total: state.uploads.length, uploads: state.uploads };
   const one = path.match(/^\/api\/media\/m(\d+)/);
@@ -274,6 +291,11 @@ const server = http.createServer((request, response) => {
     const calls = state.calls;
     if (path === "/__calls") state.calls = [];
     return send(calls);
+  }
+
+  if (path.startsWith("/site/")) {
+    const pdf = path.includes("/legal/terms-");
+    return send(null, path === "/site/privacy" ? 401 : pdf || path === "/site/terms" ? 200 : 404, { "content-type": pdf ? "application/pdf" : "text/html" });
   }
 
   let body = "";
