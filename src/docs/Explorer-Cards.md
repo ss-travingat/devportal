@@ -119,7 +119,7 @@ The database refuses to change or delete a row. One row per person per version.
 
 ### Versions and the change log
 
-The Terms and the Privacy policy have a version each: the date it starts. Every version is a `Change` in the backend's `users/policy_changes.py`, with what changed and whether it is important. [app.travingat.com/legal](https://app.travingat.com/legal) shows the whole list to anyone (from `GET /api/policies`). The team's view is [Terms and privacy](/policies) in devportal: each version with its number, its text and how many people agreed, and a change log of both. An important change gets a new whole number (2.0), a small one a point (1.1).
+The Terms and the Privacy policy have a version each: the date it starts. The texts are in the backend's database (`users_policyversion`), with what changed and whether it is important. Anyone can read them at [app.travingat.com/terms](https://app.travingat.com/terms) and [/privacy](https://app.travingat.com/privacy), and [/legal](https://app.travingat.com/legal) lists every version. The team's view is [Terms and privacy](/policies) in devportal: each version with its number, its text and how many people agreed, and a change log of both. An important change gets a new whole number (2.0), a small one a point (1.1).
 
 | Change | What people see |
 | :--- | :--- |
@@ -129,13 +129,15 @@ The Terms and the Privacy policy have a version each: the date it starts. Every 
 
 **To publish a new version:**
 
-1. Save the new text as a PDF in landing `public/legal/` (for example `terms-2027-02-01.pdf`).
-2. Publish the same text in Framer, with the same date at its top. The site in Framer isn't connected to our code: nothing checks that the two are the same.
-3. Add a `Change` at the top of the list with the PDF's address in `text_url` (a test fails without it), and release landing and the backend. With a date a few days ahead, people are told "starts on ...".
+1. In [Terms and privacy](/policies), press **Update Terms of service** or **Update Privacy policy** and paste the new text. Headings, lists, bold and links from Google Docs or Word are kept. Any admin can do this.
+2. Write what changed, one sentence per line, and tick **Important change** if people have to agree again. **Save draft** shows how it will look.
+3. A **super admin** presses **Publish** and chooses the day it starts. With a day ahead, the old text stays until then and people are told "starts on ...".
+
+Nothing has to be released. A draft with a `[FILL IN: ...]` left can't be published, and a published version can't be changed or deleted: the database refuses. Production and Dev have their own versions, so try it on Dev first. travingat.com in Framer isn't connected to this: its links should go to app.travingat.com/terms and /privacy.
 
 **Existing members** (a card, an approved profile, or an earlier acceptance) meet the screen on `/explorercard`, `/edit/explorercard`, `/get-featured` and `/get-featured/create`. Their public pages stay open to visitors. Someone who doesn't agree can sign out, or write to hello@travingat.com to have the account deleted. Only the screen stops them: the API still saves for them.
 
-**`TERMS_ASK_MEMBERS`** (backend) switches that screen on. It is **off** when unset. `true` asks everyone; a list of emails and `@domains` (`deva@travingat.com,@travingat.com`) asks only those, to try it first. Turn it on only when travingat.com/terms and /privacy are open to the public.
+**`TERMS_ASK_MEMBERS`** (backend) switches that screen on. It is **off** when unset. `true` asks everyone; a list of emails and `@domains` (`deva@travingat.com,@travingat.com`) asks only those, to try it first. Turn it on only when app.travingat.com/terms and /privacy are released and show the texts people should agree to.
 
 A Privacy notice someone has seen is a row in `users_privacynotice` (user, version, time). It is only there so it isn't shown twice, and it goes with the account.
 
@@ -156,7 +158,11 @@ A Privacy notice someone has seen is a row in `users_privacynotice` (user, versi
 | :--- | :--- |
 | `POST /api/auth/accept-terms` | `{accepted: true, version}` from the signed-in person; records the acceptance. 409 `terms_changed` when `version` is not the current one. What to show comes from the `terms` block of `/api/auth/me` |
 | `POST /api/auth/privacy-notice` | `{version}` from the signed-in person, who pressed Continue on the notice about a changed Privacy policy. 409 `privacy_changed` when `version` is not the current one. What to show comes from the `policyUpdate` block of `/api/auth/me` |
-| `GET /api/policies` | Every version of the Terms and the Privacy policy, newest first. Public |
+| `GET /api/policies` | Every published version of the Terms and the Privacy policy, newest first, without the texts. Public |
+| `GET /api/policies/<terms or privacy>` | The text in force, in Markdown; `?version=2026-12-30` gives another published one, 404 if there is none. Public |
+| `GET /api/internal/devportal/policies` | Both documents with the draft, every text and how many people answered. Admins |
+| `PUT /api/internal/devportal/policies/<document>/draft` | `{text, summary, important, updated_at}`. Admins. 409 when someone else changed the draft after `updated_at` |
+| `POST /api/internal/devportal/policies/<document>/publish` | `{starts_on, updated_at}`. Super admins |
 | `POST /api/explorercard` | Create or update the signed-in user's card (multipart; `username` is required for a card that has none, refused with 409 when taken or in its cooldown, and the response includes `username_changeable_at`; `visitedCountries` is a JSON list of up to 300 names or codes). Photos are sent as `existingProfileImage` / `existingCoverImage` URLs (the browser uploads to storage first); they must be `http(s)` links of at most 1,024 characters, so a temporary `blob:` address is refused. `cardStyle`, when sent, must be Classic, Minimal or Adventure. A first card is refused (403 `terms_required`) until the Terms are accepted. A rejected request saves nothing |
 | `GET /api/explorercard/<id>` | Read a card by card id, profile id, user id, id prefix or handle. Public (it backs the share page), so the response has **no email**: only the owner and admins get it. A deleted account's card is not served |
 | `PATCH /api/explorercard/<id>` | `card_style` (Classic, Minimal or Adventure; the style the public link shows), by the owner or an admin. `show_badge` (the Founding Explorer badge, a real boolean) is **admin only**: the card editor never offers it, so the owner can't grant it to themselves |

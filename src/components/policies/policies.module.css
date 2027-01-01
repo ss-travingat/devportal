@@ -17,23 +17,28 @@
   font-size: var(--font-size-text-sm);
   line-height: var(--line-height-text-sm);
 }
-.text {
-  display: inline-flex;
+.changed {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-6);
+  padding: var(--space-4);
+  border: 1px solid var(--color-black-300);
+  border-radius: var(--radius-md);
+}
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+.footer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.buttons {
+  display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-4);
-}
-.link {
-  border-radius: var(--radius-sm);
-  color: var(--color-white-300);
-  font-size: var(--font-size-text-sm);
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-}
-.link:hover {
-  color: var(--color-white-50);
-}
-.link:focus-visible {
-  outline: 2px solid var(--color-white-50);
-  outline-offset: 2px;
+  justify-content: flex-end;
+  gap: var(--space-3);
 }

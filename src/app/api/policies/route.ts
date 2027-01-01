@@ -1,33 +1,4 @@
-import { cookies } from "next/headers";
-import { NextResponse } from "next/server";
-import type { PolicyAnswer, TextCheck } from "@/components/policies/policies";
-import { backendFetch } from "@/lib/backend-client";
-import { APP_URLS, MEDIA_ENV_COOKIE, parseMediaEnv } from "@/lib/media-env";
+import { readPolicies } from "@/lib/policy-backend";
 
-/** Is there really a PDF behind this address? */
-async function check(url: string): Promise<TextCheck> {
-  const response = await fetch(url, { method: "HEAD", redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(5_000) }).catch(() => null);
-  if (response?.status === 404) return "missing";
-  if (!response?.ok) return "unknown";
-  // A page in place of the PDF means the file isn't there.
-  return response.headers.get("content-type")?.includes("pdf") ? "ok" : "missing";
-}
-
-/** Every version of the Terms and the Privacy policy, and whether their texts can really be opened. */
-export async function GET() {
-  const response = await backendFetch("/api/internal/devportal/policies", { cache: "no-store" }).catch(() => null);
-  if (!response) return NextResponse.json({ message: "The backend can't be reached" }, { status: 502 });
-  if (!response.ok) return NextResponse.json({ message: `Backend error (${response.status})` }, { status: response.status });
-  const answer: PolicyAnswer = await response.json();
-  // A saved text is a file of the app on the same server.
-  const app = APP_URLS[parseMediaEnv((await cookies()).get(MEDIA_ENV_COOKIE)?.value)];
-  await Promise.all(
-    [...answer.terms.changes, ...answer.privacy.changes]
-      .filter((change) => change.text_url)
-      .map(async (change) => {
-        change.text_url = new URL(change.text_url, app).href;
-        change.text = await check(change.text_url);
-      }),
-  );
-  return NextResponse.json(answer);
-}
+/** Every version of the Terms and the Privacy policy, with its text and how many people answered it. */
+export const GET = () => readPolicies();

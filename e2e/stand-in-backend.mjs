@@ -174,22 +174,17 @@ const USAGE = {
   photoChecks: { on: true, thisMonth: 1_240, limit: 20_000 },
   emails: { today: 372, limit: 500 },
 };
-// Their PDFs are here too: devportal looks whether they can be opened.
-const SITE = `http://127.0.0.1:${PORT}`;
-const POLICIES = {
-  asking_members: "nobody",
-  terms: {
-    url: `${SITE}/site/terms`,
-    changes: [
-      { version: "2027-01-01", important: false, summary: ["Clearer words about photos."], text_url: `${SITE}/site/legal/terms-2027-01-01.pdf`, people: 1 },
-      { version: "2026-12-30", important: true, summary: ["The first version in this history."], text_url: `${SITE}/site/legal/terms-2026-12-30.pdf`, people: 24 },
+const policy = (changes) => ({ version: "2026-12-30", number: "1.0", important: true, summary: ["The first version in this history."], updated_at: ago(60), updated_by: "", published_by: "", people: 24, ...changes });
+const TERMS = "## Acceptance of terms\n\nBy using Travingat, you agree to these Terms. See the [Privacy policy](/privacy).\n\n- No unlawful content\n- **No** spam\n";
+const policies = () => ({
+  terms: { versions: [policy({ text: TERMS })] },
+  privacy: {
+    versions: [
+      policy({ version: null, number: "2.0", summary: ["Names the services that handle your information.", "Says how long we keep it."], text: "## Who we are\n\n[FILL IN: legal name] runs Travingat.\n", people: 0 }),
+      policy({ text: "## Information we collect\n\nYour email address.\n", people: 25 }),
     ],
   },
-  privacy: {
-    url: `${SITE}/site/privacy`,
-    changes: [{ version: "2026-12-30", important: true, summary: ["The first version in this history."], text_url: `${SITE}/site/legal/nothing.pdf`, people: 25 }],
-  },
-};
+});
 const SERVICES = [
   service("s1", "Cloudflare", "CDN, storage and access", "25.00", "Active", "Infrastructure"),
   service("s2", "Contabo", "Servers", "48.50", "Active", "Infrastructure"),
@@ -208,8 +203,10 @@ const SERVICES = [
 const BIN_PAGE = 20;
 /** Any cookie value but this one is a signed-in admin. The code that signs in is 123456. */
 export const REFUSED_SESSION = "expired";
+/** And this one a super admin. */
+export const SUPER_ADMIN = "super";
 let state;
-const reset = () => (state = { down: false, calls: [], bin: list(21, binned), services: SERVICES, unused: ORPHANS.orphans, uploads: list(4, upload), scans: 1 });
+const reset = () => (state = { down: false, calls: [], bin: list(21, binned), services: SERVICES, unused: ORPHANS.orphans, uploads: list(4, upload), scans: 1, policies: policies() });
 reset();
 
 const page = (results, count = results.length * 8) => ({ count, next: null, previous: null, results });
@@ -230,7 +227,7 @@ function read(path, query) {
     // Deleting makes the backend forget its scan until the next one.
     return state.scans ? { ...ORPHANS, orphans: state.unused, totalOrphaned: state.unused.length, totalOrphanedBytes: state.unused.reduce((sum, { size }) => sum + size, 0), scannedAt: ago(30 - state.scans) } : { pending: true };
   if (path.includes("/devportal/usage")) return USAGE;
-  if (path.includes("/devportal/policies")) return POLICIES;
+  if (path.includes("/devportal/policies")) return state.policies;
   if (path.includes("service-payments")) return state.services;
   if (path.includes("uploads")) return { total: state.uploads.length, uploads: state.uploads };
   const one = path.match(/^\/api\/media\/m(\d+)/);
@@ -251,6 +248,20 @@ function change(method, path, body) {
     if (subscription.vendor === "Refused") return { errors: { vendor: "There is a service with this name already." } };
     state.services = id ? state.services.map((one) => (one.id === id ? subscription : one)) : [subscription, ...state.services];
     return { subscription };
+  }
+  const [, document, action] = path.match(/devportal\/policies\/(\w+)\/(\w+)/) ?? [];
+  if (document) {
+    const { versions } = state.policies[document];
+    const asked = JSON.parse(body || "{}"); // empty when the page closed while sending
+    const draft = versions[0].version ? null : versions[0];
+    if ((draft?.updated_at ?? null) !== asked.updated_at) return { status: 409, message: "Someone changed this draft in the meantime. Reload the page to see it." };
+    if (action === "publish") Object.assign(draft, { version: asked.starts_on, published_by: "asha@travingat.com" });
+    else {
+      if (!asked.summary?.length) return { status: 400, field: "summary", message: "Write what changed. Members and the public see this." };
+      if (draft) versions.shift();
+      versions.unshift(policy({ ...asked, version: null, number: asked.important ? "2.0" : "1.1", people: 0, updated_at: new Date().toISOString() }));
+    }
+    return state.policies;
   }
   const gone = path.match(/uploads\/(\w+)\/delete/)?.[1];
   if (gone || path.includes("clear-logs")) {
@@ -293,15 +304,6 @@ const server = http.createServer((request, response) => {
     return send(calls);
   }
 
-  if (path.startsWith("/site/")) {
-    const pdf = path.includes("/legal/terms-");
-    if (pdf && request.method === "GET") {
-      response.writeHead(200, { "content-type": "application/pdf" });
-      return response.end(`%PDF-1.4 ${path}`);
-    }
-    return send(null, pdf ? 200 : 404, { "content-type": pdf ? "application/pdf" : "text/html" });
-  }
-
   let body = "";
   request.on("data", (part) => (body += part));
   request.on("end", () => {
@@ -309,7 +311,7 @@ const server = http.createServer((request, response) => {
       const cookie = /(?:^|;\s*)admin_session=([^;]+)/.exec(request.headers.cookie ?? "")?.[1];
       if (request.method === "DELETE") return send({ ok: true });
       const signedIn = !!cookie && cookie !== REFUSED_SESSION;
-      return send(signedIn ? { authenticated: true, account: { name: "Asha Rao", email: "asha@travingat.com", is_super_admin: false } } : { authenticated: false }, signedIn ? 200 : 401);
+      return send(signedIn ? { authenticated: true, account: { name: "Asha Rao", email: "asha@travingat.com", is_super_admin: cookie === SUPER_ADMIN } } : { authenticated: false }, signedIn ? 200 : 401);
     }
     if (path === "/api/admin/login/request-code") return send({ ok: true });
     if (path === "/api/admin/login/verify") {
@@ -321,7 +323,7 @@ const server = http.createServer((request, response) => {
     if (request.method === "GET") return send(read(path, query));
     state.calls.push(`${request.method} ${path}`);
     const answer = change(request.method, path, body);
-    return send(answer, answer === null ? 204 : answer.errors ? 400 : 200);
+    return send(answer, answer === null ? 204 : answer.errors ? 400 : typeof answer.status === "number" ? answer.status : 200);
   });
 });
 server.listen(PORT, "127.0.0.1");

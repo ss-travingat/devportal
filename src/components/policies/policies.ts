@@ -1,30 +1,21 @@
 import type { Status } from "@/components/ui";
 
-/** "unknown": the site didn't answer clearly. */
-export type TextCheck = "ok" | "missing" | "unknown";
-
+/** One version of a document, from the backend (users/policies.py). */
 export interface PolicyVersion {
-  /** The day it starts. */
-  version: string;
+  /** The day it starts, or null while it is the draft. */
+  version: string | null;
+  /** "2.1": an important change starts a new whole number, a small one adds to the second. */
+  number: string;
   important: boolean;
+  /** What changed, one plain sentence each. */
   summary: string[];
-  /** The saved text (PDF). "" when nobody saved it. */
-  text_url: string;
+  /** The text itself, in Markdown. */
+  text: string;
+  updated_at: string;
+  updated_by: string;
+  published_by: string;
   /** How many people agreed to it, or saw it. */
   people: number;
-  /** What is behind text_url. Missing without one. */
-  text?: TextCheck;
-}
-
-export interface PolicyDocument {
-  /** Newest first. */
-  changes: PolicyVersion[];
-}
-
-/** The backend's devportal/policies.py, with the checks of src/app/api/policies. */
-export interface PolicyAnswer {
-  terms: PolicyDocument;
-  privacy: PolicyDocument;
 }
 
 export const DOCUMENTS = [
@@ -32,48 +23,51 @@ export const DOCUMENTS = [
   { id: "privacy", name: "Privacy policy", answered: "Seen by" },
 ] as const;
 
-const day = (now: Date) => now.toISOString().slice(0, 10);
+export type PolicyId = (typeof DOCUMENTS)[number]["id"];
 
-/** "2.1": an important change starts a new whole number, a small one adds to the second. */
-export function versionNumbers(changes: PolicyVersion[]): string[] {
-  let whole = 0;
-  let small = 0;
-  return changes
-    .toReversed()
-    .map(({ important }) => {
-      if (important || whole === 0) [whole, small] = [whole + 1, 0];
-      else small += 1;
-      return `${whole}.${small}`;
-    })
-    .toReversed();
-}
+/** Both documents: the draft first, then the newest version. */
+export type Policies = Record<PolicyId, { versions: PolicyVersion[] }>;
 
-export interface LogEntry {
-  name: string;
-  number: string;
-  version: string;
-  kind: "First version" | "Important" | "Small";
+/** What the editor saves. */
+export interface DraftChanges {
+  text: string;
   summary: string[];
+  important: boolean;
 }
 
-/** Every version of both documents in one list, newest first. */
-export function changeLog(answer: PolicyAnswer): LogEntry[] {
-  return DOCUMENTS.flatMap(({ id, name }) => {
-    const { changes } = answer[id];
-    const numbers = versionNumbers(changes);
-    return changes.map(({ version, important, summary }, i): LogEntry => ({
-      name,
-      number: numbers[i],
-      version,
-      kind: i === changes.length - 1 ? "First version" : important ? "Important" : "Small",
-      summary,
-    }));
-  }).sort((a, b) => b.version.localeCompare(a.version));
+/** The one in force, one that isn't yet, or a replaced one. */
+export function versionStatus(versions: PolicyVersion[], index: number, now = new Date()): Status {
+  const today = now.toISOString().slice(0, 10);
+  const { version } = versions[index];
+  if (!version) return { label: "Draft", tone: "waiting" };
+  if (version > today) return { label: "Starts later", tone: "waiting" };
+  const current = versions.findIndex((other) => other.version && other.version <= today);
+  return current === index ? { label: "Current", tone: "live" } : { label: "Replaced", tone: "neutral" };
 }
 
-/** The one in force, one that starts later, or a replaced one. travingat.com is in Framer, so this can't say what is on it. */
-export function versionStatus(changes: PolicyVersion[], index: number, now = new Date()): Status {
-  const today = day(now);
-  if (changes[index].version > today) return { label: "Starts later", tone: "waiting" };
-  return changes.findIndex(({ version }) => version <= today) === index ? { label: "Current", tone: "live" } : { label: "Replaced", tone: "neutral" };
+/** A version as a row of a table. */
+export interface PolicyRow extends PolicyVersion {
+  id: PolicyId;
+  name: string;
+  status: Status;
+  kind: "First version" | "Important" | "Small";
 }
+
+export function policyRows(policies: Policies, id: PolicyId): PolicyRow[] {
+  const { versions } = policies[id];
+  const { name } = DOCUMENTS.find((document) => document.id === id)!;
+  return versions.map((version, i) => ({
+    ...version,
+    id,
+    name,
+    status: versionStatus(versions, i),
+    kind: i === versions.length - 1 ? "First version" : version.important ? "Important" : "Small",
+  }));
+}
+
+/** Every version of both documents in one list: the drafts, then newest first. */
+export const changeLog = (policies: Policies): PolicyRow[] =>
+  DOCUMENTS.flatMap(({ id }) => policyRows(policies, id)).sort((a, b) => (b.version ?? "9").localeCompare(a.version ?? "9"));
+
+/** What a person still has to write in a draft, such as "[FILL IN: postal address]". The backend refuses to publish with one left. */
+export const blanks = (text: string): string[] => text.match(/\[FILL IN[^\]]*\]?/gi) ?? [];
