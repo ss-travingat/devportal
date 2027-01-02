@@ -17,15 +17,6 @@
   font-size: var(--font-size-text-sm);
   line-height: var(--line-height-text-sm);
 }
-.changed {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin-bottom: var(--space-6);
-  padding: var(--space-4);
-  border: 1px solid var(--color-black-300);
-  border-radius: var(--radius-md);
-}
 .form {
   display: flex;
   flex-direction: column;

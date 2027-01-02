@@ -1,0 +1,184 @@
+/* One version over the whole window, as a PDF reader shows it: a bar, the contents, and white pages on grey. */
+.reader {
+  /* Names for the paper's colours: the sheet below swaps the theme's light and dark, and can't name them itself then. */
+  --paper: var(--color-white-50);
+  --ink: var(--color-black-900);
+  --ink-soft: var(--color-black-200);
+  --ink-grey: var(--color-white-700);
+  --rule: var(--color-white-200);
+  --tint: var(--color-white-100);
+  --ink-link: var(--color-cyan-700);
+  --backdrop: var(--color-black-300);
+  box-sizing: border-box;
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--backdrop);
+  color: var(--color-white-50);
+  font-size: 1rem;
+  overflow: hidden;
+}
+.reader[open] {
+  display: flex;
+  flex-direction: column;
+}
+.reader:focus-visible {
+  outline: none;
+}
+html:has(.reader:modal) {
+  overflow: hidden;
+}
+
+.bar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--color-black-200);
+  background: var(--color-black-700);
+}
+.title {
+  flex: 1;
+  min-width: 0;
+}
+.view,
+.actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-1);
+}
+.actions {
+  flex: 1;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+.count,
+.zoom {
+  color: var(--color-white-200);
+  font-size: var(--font-size-text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.count {
+  margin-right: var(--space-4);
+}
+.zoom {
+  min-width: 3.2em;
+  text-align: center;
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.side {
+  box-sizing: border-box;
+  flex-shrink: 0;
+  padding: var(--space-5) var(--space-4);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-right: 1px solid var(--color-black-200);
+  background: var(--color-black-700);
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-black-50) transparent;
+}
+.scroller {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-6);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.scroller:focus-visible {
+  outline: 2px solid var(--color-light-50);
+  outline-offset: -2px;
+}
+
+.changed {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-6);
+  padding: var(--space-4);
+  border: 1px solid var(--color-black-50);
+  border-radius: var(--radius-md);
+}
+.changed ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* The size is set on the line itself: the site's own list style is bigger. */
+.changed li {
+  color: var(--color-white-200);
+  font-size: var(--font-size-text-sm);
+  line-height: var(--line-height-text-sm);
+}
+
+.space {
+  margin: 0 auto;
+}
+/* White, with dark words: what the document's own styles call white is ink here. */
+.paper {
+  --color-white-50: var(--ink);
+  --color-white-100: var(--ink);
+  --color-white-200: var(--ink-soft);
+  --color-white-300: var(--ink-grey);
+  --color-white-500: var(--ink-grey);
+  --color-black-50: var(--rule);
+  --color-black-200: var(--rule);
+  --color-black-300: var(--rule);
+  --color-black-400: var(--rule);
+  --color-black-700: var(--tint);
+  --color-black-800: var(--tint);
+  --color-cyan-300: var(--ink-link);
+  position: relative;
+  box-sizing: border-box;
+  transform-origin: 0 0;
+  background: var(--paper);
+  color: var(--ink);
+}
+.note {
+  margin: var(--space-2) 0 var(--space-8);
+  color: var(--ink-grey);
+}
+.between {
+  position: absolute;
+  right: 0;
+  left: 0;
+  background: var(--paper);
+  pointer-events: none;
+}
+.between > div {
+  /* Enlarged, the paper can end a part of a pixel further. */
+  margin: 0 -1px;
+  background: var(--backdrop);
+}
+
+@media (max-width: 47.99rem) {
+  .bar {
+    flex-wrap: wrap;
+  }
+  /* A row of its own, under the title and the close button. */
+  .actions {
+    flex-basis: 100%;
+    order: 1;
+    justify-content: flex-start;
+  }
+  .scroller {
+    padding: var(--space-3);
+  }
+  .paper {
+    padding: var(--space-6) var(--space-5);
+  }
+}

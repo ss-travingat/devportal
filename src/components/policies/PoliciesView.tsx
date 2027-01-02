@@ -125,9 +125,8 @@ export function PoliciesView() {
             const newest = data[editing].versions[0];
             await saveDraft(editing, changes, newest && !newest.version ? newest.updated_at : null);
             setEditing(null);
-            // To check how it looks.
+            // To check how it looks. It covers the window, so a toast wouldn't be seen: it says "Draft" itself.
             setReading({ id: editing, version: null });
-            toast({ title: "Draft saved" });
           }}
         />
       )}

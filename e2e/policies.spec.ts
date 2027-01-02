@@ -1,4 +1,4 @@
-/** Terms and privacy: every version, its text in a popup and as a PDF, the change log, and writing and publishing the next one. */
+/** Terms and privacy: every version, its text over the whole window and as a PDF, the change log, and writing and publishing the next one. */
 import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { backend, expect, fitsTheScreen, test } from "./helpers";
@@ -6,7 +6,7 @@ import { backend, expect, fitsTheScreen, test } from "./helpers";
 const rowsOf = (page: Page, name: string) => page.getByRole("table", { name }).getByRole("row").filter({ has: page.getByRole("cell") });
 const superAdmin = (page: Page, baseURL?: string) => page.context().addCookies([{ name: "admin_session", value: "super", url: baseURL! }]);
 
-test("every version opens in a popup", async ({ signedIn: page }) => {
+test("every version opens over the whole window", async ({ signedIn: page, viewport }) => {
   await page.goto("/policies");
   const terms = rowsOf(page, "Terms of service");
   for (const words of ["1.0", "30 Dec 2026", "Current", "24"]) await expect(terms.last()).toContainText(words);
@@ -24,15 +24,65 @@ test("every version opens in a popup", async ({ signedIn: page }) => {
   await expect(rowsOf(page, "Change log")).toHaveCount(3);
 
   await page.getByRole("button", { name: "View Terms of service 1.0" }).click();
-  const popup = page.getByRole("dialog", { name: "Terms of service 1.0" });
-  await expect(popup.getByRole("heading", { name: "Acceptance of terms" })).toBeInViewport();
-  await expect(popup.getByRole("button", { name: "Edit" })).toHaveCount(0); // published
+  const reader = page.getByRole("dialog", { name: "Terms of service 1.0" });
+  await expect(reader.getByRole("heading", { name: "Acceptance of terms" })).toBeInViewport();
+  const box = (await reader.boundingBox())!;
+  expect([box.x, box.y, box.width, box.height]).toEqual([0, 0, viewport!.width, viewport!.height]);
+  await expect(reader.getByRole("button", { name: "Edit" })).toHaveCount(0); // published
   await fitsTheScreen(page);
-  const [file] = await Promise.all([page.waitForEvent("download"), popup.getByRole("button", { name: "Download PDF" }).click()]);
+  const [file] = await Promise.all([page.waitForEvent("download"), reader.getByRole("button", { name: "Download PDF" }).click()]);
   expect(file.suggestedFilename()).toBe("travingat-terms-1.0.pdf");
   expect(readFileSync(await file.path(), "latin1")).toMatch(/^%PDF-/);
-  await popup.getByRole("button", { name: "Close" }).click();
-  await expect(popup).toBeHidden();
+  await reader.getByRole("button", { name: "Close" }).click();
+  await expect(reader).toBeHidden();
+});
+
+test("a long text is on pages: no line is cut between two, no heading is left behind", async ({ signedIn: page, isMobile }) => {
+  test.skip(isMobile, "phones show one long sheet");
+  const words = (i: number) => "You accept these rules. ".repeat((i % 7) + 1);
+  const rows = Array.from({ length: 50 }, (_, i) => `| Row ${i} | ${words(i)} |`).join("\n");
+  const parts = Array.from({ length: 30 }, (_, i) => `## ${i + 1}. Part\n\n${words(i * 3)}\n\n- ${words(i)}\n  - ${words(i + 2)}\n- Two`).join("\n\n");
+  const answer = { version: "2026-12-30", number: "1.0", important: true, summary: ["First."], text: `${parts}\n\n| A | B |\n| --- | --- |\n${rows}\n\nThe end.\n`, updated_at: "", updated_by: "", published_by: "", people: 1 };
+  await page.route("**/api/policies", (route) => route.fulfill({ json: { terms: { versions: [answer] }, privacy: { versions: [answer] } } }));
+  await page.goto("/policies");
+  await page.getByRole("button", { name: "View Terms of service 1.0" }).click();
+  const reader = page.getByRole("dialog", { name: "Terms of service 1.0" });
+  const text = reader.getByRole("region", { name: "Text", exact: true });
+  const count = reader.getByText(/^Page \d+ of \d+$/);
+  await expect(count).toHaveText(/^Page 1 of ([5-9]|\d\d)$/);
+  const before = await count.textContent();
+  const cut = () =>
+    text.evaluate((view) => {
+      const gaps = [...view.querySelectorAll("[aria-hidden] > div")].map((gap) => gap.parentElement!.getBoundingClientRect());
+      const lines: string[] = [];
+      const walker = document.createTreeWalker(view, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        const range = document.createRange();
+        range.selectNodeContents(walker.currentNode);
+        // The box of a line is a little higher than its letters.
+        if ([...range.getClientRects()].some((line) => gaps.some((gap) => line.bottom - 4 > gap.top && line.top + 4 < gap.bottom))) lines.push(walker.currentNode.textContent!);
+      }
+      const alone = [...view.querySelectorAll("h2")].filter((heading) => {
+        const [top, next] = [heading.getBoundingClientRect().top, heading.nextElementSibling!.getBoundingClientRect().top];
+        return gaps.some((gap) => top < gap.top && next > gap.top);
+      });
+      return { gaps: gaps.length, lines: lines.filter((line) => line.trim()), alone: alone.map((heading) => heading.textContent) };
+    });
+  const gaps = Number(before!.split(" ").at(-1)) - 1;
+  await expect.poll(cut).toEqual({ gaps, lines: [], alone: [] });
+  for (const name of ["Zoom in", "Fit to width", "Zoom out"]) {
+    await reader.getByRole("button", { name }).click();
+    await expect.poll(cut).toEqual({ gaps, lines: [], alone: [] });
+    await expect(count).toHaveText(before!); // the same pages at every size
+  }
+  await reader.getByRole("navigation").getByRole("link", { name: "20. Part" }).click();
+  await expect(reader.getByRole("heading", { name: "20. Part" })).toBeInViewport();
+  await expect(count).not.toHaveText(before!);
+  await expect(page).toHaveURL(/\/policies$/);
+  await reader.getByRole("button", { name: "Hide the contents" }).click();
+  await expect(reader.getByRole("navigation")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(reader).toBeHidden();
 });
 
 test("a super admin pastes a new text, saves the draft and publishes it", async ({ signedIn: page, baseURL }) => {
